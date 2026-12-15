@@ -13,7 +13,7 @@ touches:
 related: []
 status: draft
 last_checked: 2026-12-14
-checked_at_commit: babf6c2
+checked_at_commit: 7b22cb9
 ---
 
 # Notestradamus phase one spec
@@ -167,6 +167,14 @@ Rules:
 
 The skill offers seven commands, and it also runs on its own whenever an agent is about to write a doc or answer how some code works. `/nd check` and `/nd index` call the command line tool. The other command names are proposals.
 
+People can start the skill three ways:
+
+- By its full name, `/notestradamus:notestradamus`, which always works.
+- With `/nd` as a short form for the commands below. The full name keeps working alongside it.
+- With plain requests, such as "write up how the retry flow works" or "which docs are stale?". Claude matches these against the skill's description.
+
+The skill's description covers working docs about code. A team that wants Notestradamus for every document Claude writes in the repo can opt in: `/nd init` offers to add a second line to CLAUDE.md or AGENTS.md, "When asked to create or write any document, use the Notestradamus skill to write and file it." Without that line, other documents are written the usual way.
+
 | Command | What it does |
 | --- | --- |
 | `/nd init` | Sets up the folder, templates, index, glossary and the CLAUDE.md or AGENTS.md pointer, then offers to file existing loose docs. |
@@ -183,7 +191,7 @@ Adopting the skill in an existing repo (`/nd init`):
 2. Propose a type, a new file name and front matter for each, and show the list for approval.
 3. Move the approved docs with `git mv` so their history is kept.
 4. Build the index and a first glossary from the docs' aliases.
-5. Add the pointer line to CLAUDE.md or AGENTS.md.
+5. Add the pointer line to CLAUDE.md or AGENTS.md, and offer the opt-in line that sends every document request through the skill.
 
 ## Phase two: knowledge graph
 
@@ -201,7 +209,7 @@ To keep that path open, phase one keeps `touches` repo-relative and `related` as
 - [x] Root folder: `docs/`, `docs/dev/`, or a hidden folder like `.agent-docs/`? Many repos already use `docs/` for user-facing docs. Resolved: `docs/`, with `--docs` to point the tool elsewhere.
 - [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed, since staleness checks run in CI.
 - [ ] Are the five doc types right, or are runbooks, meeting notes or others missing?
-- [ ] Should the skill be run by `/nd` commands, by plain requests, or both?
+- [x] Should the skill be run by `/nd` commands, by plain requests, or both? Resolved: all of them. The full name always works, `/nd` is a short form, plain requests trigger the skill, and `/nd init` offers an opt-in line so every document request uses it.
 - [ ] Should `/nd init` also offer a pre-commit hook for `notestradamus check`? Is 30 days the right default for docs with no `touches`?
 - [ ] Should proposed aliases be added quietly, or shown for approval each time?
 - [x] Which other agents need to read these docs (Cursor, Copilot, Codex)? That decides whether the pointer goes in CLAUDE.md, AGENTS.md or both. Resolved: both.
