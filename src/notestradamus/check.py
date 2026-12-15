@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from .docs import Doc
@@ -40,8 +40,18 @@ def check(repo: Path, docs: list[Doc], max_age_days: int = 30, today: date | Non
     for doc in docs:
         for problem in doc.problems():
             findings.append(Finding(doc.path, problem))
-        if doc.error or doc.meta.get("status") in ("archived", "outdated"):
+        if doc.error:
             continue
+        status = doc.meta.get("status")
+        if doc.path.parts[0] == "archive":
+            if status != "archived":
+                findings.append(Finding(doc.path, f"in archive/ but status is '{status}'"))
+            continue
+        if status in ("archived", "outdated"):
+            continue
+        checked = _parse_date(doc.meta.get("last_checked"))
+        if checked and checked > today + timedelta(days=1):
+            findings.append(Finding(doc.path, f"last_checked {checked} is in the future"))
         touches = doc.list_field("touches")
         missing = [p for p in touches if not (repo / p).exists()]
         for path in missing:
@@ -59,7 +69,6 @@ def check(repo: Path, docs: list[Doc], max_age_days: int = 30, today: date | Non
         elif present:
             findings.append(Finding(doc.path, "has touches but no checked_at_commit"))
         else:
-            checked = _parse_date(doc.meta.get("last_checked"))
             if checked is None:
                 findings.append(Finding(doc.path, "no touches and no last_checked date"))
             elif (today - checked).days > max_age_days:

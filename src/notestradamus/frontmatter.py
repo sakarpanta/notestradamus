@@ -7,7 +7,10 @@ Keeping it dependency-free means the tool runs anywhere Python does.
 
 from __future__ import annotations
 
+import re
+
 FENCE = "---"
+_MULTILINE = re.compile(r"^[|>][+-]?$")
 
 
 class FrontMatterError(ValueError):
@@ -27,25 +30,67 @@ def split(text: str) -> tuple[dict | None, str]:
     raise FrontMatterError("front matter starts with '---' but never closes")
 
 
-def _strip_comment(value: str) -> str:
+def _unquoted(value: str, in_list: bool = False):
+    """Yield ``(index, char)`` for characters outside quotes. A quote opens
+    only at the start of a value, or of an item when ``in_list`` is true, so
+    an apostrophe inside a word or after a comma in a plain value stays
+    literal. Inside double quotes, a backslash escapes the next character;
+    inside single quotes, a doubled apostrophe is a literal one."""
+    openers = ("", "[", ",") if in_list else ("",)
     quote = None
+    escaped = False
     for i, ch in enumerate(value):
-        if ch in "'\"":
-            quote = None if quote == ch else (quote or ch)
-        elif ch == "#" and quote is None and (i == 0 or value[i - 1].isspace()):
-            return value[:i].rstrip()
+        if quote:
+            if escaped:
+                escaped = False
+            elif quote == '"' and ch == "\\":
+                escaped = True
+            elif quote == "'" and value[i : i + 2] == "''":
+                escaped = True
+            elif ch == quote:
+                quote = None
+            continue
+        if ch in "'\"" and value[:i].rstrip()[-1:] in openers:
+            quote = ch
+            continue
+        yield i, ch
+    if quote:
+        raise FrontMatterError("unterminated quote")
+
+
+def _strip_comment(value: str) -> str:
+    for i, ch in _unquoted(value, in_list=value.lstrip().startswith("[")):
+        if ch == "#" and (i == 0 or value[i - 1].isspace()):
+            return value[:i].strip()
     return value.strip()
+
+
+def _split_list(inner: str) -> list[str]:
+    cuts = [i for i, ch in _unquoted(inner, in_list=True) if ch == ","]
+    starts = [0] + [c + 1 for c in cuts]
+    ends = cuts + [len(inner)]
+    return [inner[s:e] for s, e in zip(starts, ends)]
+
+
+def _unescape(value: str) -> str:
+    out, i = [], 0
+    while i < len(value):
+        if value[i] == "\\" and i + 1 < len(value) and value[i + 1] in "\"\\":
+            i += 1
+        out.append(value[i])
+        i += 1
+    return "".join(out)
 
 
 def _scalar(value: str):
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-        return value[1:-1]
+        return _unescape(value[1:-1]) if value[0] == '"' else value[1:-1].replace("''", "'")
     if value == "" or value in ("~", "null"):
         return None
     if value.startswith("[") and value.endswith("]"):
         inner = value[1:-1].strip()
-        return [_scalar(part) for part in inner.split(",")] if inner else []
+        return [_scalar(part) for part in _split_list(inner)] if inner else []
     return value
 
 
@@ -56,17 +101,25 @@ def parse(lines: list[str]) -> dict:
         line = raw.rstrip()
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        stripped = line.strip()
-        if stripped.startswith("- "):
-            if current_list_key is None:
-                raise FrontMatterError(f"line {number}: list item without a key")
-            data[current_list_key].append(_scalar(_strip_comment(stripped[2:])))
-            continue
-        if ":" not in line:
-            raise FrontMatterError(f"line {number}: expected 'key: value'")
-        key, _, rest = line.partition(":")
-        key = key.strip()
-        rest = _strip_comment(rest)
+        try:
+            stripped = line.strip()
+            if stripped.startswith("- "):
+                if current_list_key is None:
+                    raise FrontMatterError("list item without a key")
+                item = _strip_comment(stripped[2:])
+                if _MULTILINE.match(item):
+                    raise FrontMatterError(f"'{current_list_key}' uses a multi-line value; keep it on one line")
+                data[current_list_key].append(_scalar(item))
+                continue
+            if ":" not in line:
+                raise FrontMatterError("expected 'key: value'")
+            key, _, rest = line.partition(":")
+            key = key.strip()
+            rest = _strip_comment(rest)
+            if _MULTILINE.match(rest):
+                raise FrontMatterError(f"'{key}' uses a multi-line value; keep it on one line")
+        except FrontMatterError as exc:
+            raise FrontMatterError(f"line {number}: {exc}") from None
         if rest == "":
             data[key] = []
             current_list_key = key

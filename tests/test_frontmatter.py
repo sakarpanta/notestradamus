@@ -38,6 +38,46 @@ class SplitTests(unittest.TestCase):
         with self.assertRaises(FrontMatterError):
             split("---\n- orphan\n---\n")
 
+    def test_inline_list_keeps_quoted_commas(self):
+        meta, _ = split('---\naliases: ["a, b", c, \'d, e\']\n---\n')
+        self.assertEqual(meta["aliases"], ["a, b", "c", "d, e"])
+
+    def test_double_quoted_escapes(self):
+        meta, _ = split('---\ntitle: "a \\" b" # note\npath: "c:\\\\x"\n---\n')
+        self.assertEqual(meta["title"], 'a " b')
+        self.assertEqual(meta["path"], "c:\\x")
+
+    def test_multiline_values_raise_clear_error(self):
+        for marker in (">", "|", ">-", "|+", "> # folded"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(
+                FrontMatterError, "line 2: 'summary' uses a multi-line value; keep it on one line"
+            ):
+                split(f"---\nsummary: {marker}\n  text\n---\n")
+
+    def test_unterminated_quote_raises(self):
+        for line in ('aliases: ["retry, backoff, dunning]', 'title: "Fix the thing # wip', 'title: "C:\\temp\\" # note'):
+            with self.subTest(line=line), self.assertRaisesRegex(FrontMatterError, "line 2: unterminated quote"):
+                split(f"---\n{line}\n---\n")
+        meta, _ = split("---\naliases:\n  - it's fine\n---\n")
+        self.assertEqual(meta["aliases"], ["it's fine"])
+
+    def test_multiline_marker_in_list_item_raises(self):
+        for marker in (">", "|", ">-", "| # c"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(
+                FrontMatterError, "line 3: 'aliases' uses a multi-line value; keep it on one line"
+            ):
+                split(f"---\naliases:\n  - {marker}\n    retry: backoff\n---\n")
+
+    def test_apostrophe_after_comma_in_plain_value_is_literal(self):
+        meta, _ = split("---\nsummary: Retry, 'til it succeeds # note\naliases: [a, 'b, c']\n---\n")
+        self.assertEqual(meta["summary"], "Retry, 'til it succeeds")
+        self.assertEqual(meta["aliases"], ["a", "b, c"])
+
+    def test_doubled_apostrophe_inside_single_quotes(self):
+        meta, _ = split("---\ntitle: 'it''s # not a comment' # note\naliases: ['it''s, fine', b, '']\n---\n")
+        self.assertEqual(meta["title"], "it's # not a comment")
+        self.assertEqual(meta["aliases"], ["it's, fine", "b", ""])
+
 
 if __name__ == "__main__":
     unittest.main()
