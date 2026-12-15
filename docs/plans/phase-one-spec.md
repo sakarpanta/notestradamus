@@ -13,7 +13,7 @@ touches:
 related: []
 status: draft
 last_checked: 2026-12-14
-checked_at_commit: 1d65180
+checked_at_commit: 26fcd6a
 ---
 
 # Notestradamus phase one spec
@@ -100,7 +100,7 @@ checked_at_commit: a1b2c3d # commit the doc was last verified against
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
 - Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway.
-- Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes; single-quoted values are literal.
+- Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
 - The templates ship inside the skill, in `skills/notestradamus/templates/`, and `/nd init` copies them into `docs/_templates/`.
 
 ## Index format
