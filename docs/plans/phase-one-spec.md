@@ -13,7 +13,7 @@ touches:
 related: []
 status: draft
 last_checked: 2026-12-14
-checked_at_commit: 7b22cb9
+checked_at_commit: 6042b05
 ---
 
 # Notestradamus phase one spec
@@ -56,7 +56,7 @@ docs/
 - Decision records are numbered so their order shows: `decisions/0007-use-idempotency-keys.md`.
 - Investigations start with the ticket key, or the date when there is none: `investigations/PAY-1423-duplicate-charges.md`.
 - Every markdown file under `docs/` counts as a doc and needs front matter, except `INDEX.md`, `GLOSSARY.md` and anything in a folder starting with `_`. Other tools must not drop their own files, such as generated plans, into `docs/` without front matter, or `check` flags them.
-- CLAUDE.md and AGENTS.md get a short pointer: "Before searching code to learn how something works, read docs/INDEX.md and open any matching doc."
+- CLAUDE.md and AGENTS.md get two short lines. For reading: "Before searching code to learn how something works, read docs/INDEX.md and open any matching doc." For writing: "When you write a doc about this codebase, use the Notestradamus skill to write and file it."
 
 ## Doc types
 
@@ -173,7 +173,7 @@ People can start the skill three ways:
 - With `/nd` as a short form for the commands below. The full name keeps working alongside it.
 - With plain requests, such as "write up how the retry flow works" or "which docs are stale?". Claude matches these against the skill's description.
 
-The skill's description covers working docs about code. A team that wants Notestradamus for every document Claude writes in the repo can opt in: `/nd init` offers to add a second line to CLAUDE.md or AGENTS.md, "When asked to create or write any document, use the Notestradamus skill to write and file it." Without that line, other documents are written the usual way.
+The skill's description and the two lines in CLAUDE.md and AGENTS.md cover working docs about code. A team that wants Notestradamus for every document Claude writes in the repo can opt in: `/nd init` offers a wider line, "When asked to create or write any document, use the Notestradamus skill to write and file it." Without that line, other documents are written the usual way.
 
 | Command | What it does |
 | --- | --- |
@@ -191,7 +191,21 @@ Adopting the skill in an existing repo (`/nd init`):
 2. Propose a type, a new file name and front matter for each, and show the list for approval.
 3. Move the approved docs with `git mv` so their history is kept.
 4. Build the index and a first glossary from the docs' aliases.
-5. Add the pointer line to CLAUDE.md or AGENTS.md, and offer the opt-in line that sends every document request through the skill.
+5. Add the reading and writing lines to CLAUDE.md and AGENTS.md, and offer the opt-in line that sends every document request through the skill.
+
+## Reliable triggering
+
+Whether a plain request starts the skill is the agent's judgment call, so it can miss. Phase one doesn't try to make matching certain. It makes a miss cheap and catches it automatically, in four layers from least to most reliable:
+
+1. The skill's description lists the words people use for these docs, such as "write up", "document how X works", "postmortem", "RFC", "ADR" and "notes on", so more requests match.
+2. The reading and writing lines in CLAUDE.md and AGENTS.md are always loaded, so agents follow them more reliably than a description match.
+3. The plugin ships two hooks. Claude Code runs them itself, so they fire every time:
+   - After any markdown file is written under `docs/`, a hook runs the check on that file. If its front matter is missing or broken, the agent is told at once and fixes it, whether or not the skill started.
+   - At session start, a hook puts a pointer to `docs/INDEX.md` into context, or the index itself when it's small, so finding docs doesn't depend on the skill starting.
+4. `notestradamus check` in CI fails on any doc under `docs/` without valid front matter. This is the last net, and the only one that covers agents without hooks, such as Cursor and Codex.
+
+- With these layers the skill is best effort and the hook after writes is the guarantee.
+- A doc written outside `docs/`, such as a loose `NOTES.md` at the repo root, is caught only by layer 2. The hooks don't flag markdown outside `docs/`, because that would nag about READMEs and changelogs.
 
 ## Phase two: knowledge graph
 
