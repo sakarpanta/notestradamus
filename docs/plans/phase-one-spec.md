@@ -7,11 +7,13 @@ aliases:
   - design doc
   - phase 1
   - mvp scope
-touches: []
+touches:
+  - src/notestradamus/
+  - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-15
-checked_at_commit:
+last_checked: 2026-12-14
+checked_at_commit: 7284fd9
 ---
 
 # Notestradamus phase one spec
@@ -47,12 +49,13 @@ docs/
   decisions/        # decision records, numbered
   status/           # where a piece of work stands
   archive/          # finished plans, closed investigations, ended status docs
-  _templates/       # one template per doc type
+  _templates/       # one template per doc type, copied from the skill by /nd init
 ```
 
 - File names are specific and kebab-case, one topic per file: `checkout-payment-retry-flow.md`, never `notes.md` or `payments.md`.
 - Decision records are numbered so their order shows: `decisions/0007-use-idempotency-keys.md`.
 - Investigations start with the ticket key, or the date when there is none: `investigations/PAY-1423-duplicate-charges.md`.
+- Every markdown file under `docs/` counts as a doc and needs front matter, except `INDEX.md`, `GLOSSARY.md` and anything in a folder starting with `_`. Other tools must not drop their own files, such as generated plans, into `docs/` without front matter, or `check` flags them.
 - CLAUDE.md and AGENTS.md get a short pointer: "Before searching code to learn how something works, read docs/INDEX.md and open any matching doc."
 
 ## Doc types
@@ -95,7 +98,10 @@ checked_at_commit: a1b2c3d # commit the doc was last verified against
 - `summary` is one sentence and becomes the doc's line in the index.
 - `touches` holds repo-relative paths, with folders ending in `/`. It drives the staleness check.
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
-- Some types add fields: decisions add `supersedes` and `superseded_by`, investigations add `ticket`, and archived plans add `outcome`.
+- Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
+- Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway.
+- Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes; single-quoted values are literal.
+- The templates ship inside the skill, in `skills/notestradamus/templates/`, and `/nd init` copies them into `docs/_templates/`.
 
 ## Index format
 
@@ -148,10 +154,12 @@ Rules:
 1. Read each doc's `touches` and `checked_at_commit`.
 2. Run `git log <checked_at_commit>..HEAD -- <touches>` to see whether any touched path changed.
 3. Flag the doc if a touched path changed, a touched path no longer exists, or `checked_at_commit` is unknown.
-4. When an agent or person re-verifies the doc, update `last_checked`, `checked_at_commit` and, if needed, `status`.
+4. When an agent or person re-verifies the doc, update `last_checked`, `checked_at_commit` and, if needed, `status`. A doc can't record the commit that changes it, so `checked_at_commit` names the commit before the edit, and that edit must not also change any touched path.
 
 - Docs with no `touches`, such as most status docs, fall back to age: they're flagged once `last_checked` is older than `--max-age` days, 30 by default.
 - Docs with missing or broken front matter, or no title, type, summary or status, are flagged too. Archived and outdated docs are skipped.
+- A `last_checked` date more than one day in the future is flagged. One day of slack lets a writer ahead of UTC pass a CI runner on UTC.
+- A doc under `archive/` whose status isn't `archived` is flagged, and docs under `archive/` are never checked for staleness, so `check` and the index agree on what's archived.
 - The command exits 1 when it finds anything, so it can run in CI or a pre-commit hook, and `--json` prints findings for agents and scripts.
 - A check only reports. It never rewrites a doc's content on its own.
 
@@ -190,11 +198,11 @@ To keep that path open, phase one keeps `touches` repo-relative and `related` as
 
 ## Open questions
 
-- [ ] Root folder: `docs/`, `docs/dev/`, or a hidden folder like `.agent-docs/`? Many repos already use `docs/` for user-facing docs.
-- [ ] Should teams commit these docs to the shared repo, or keep them local and gitignored?
+- [x] Root folder: `docs/`, `docs/dev/`, or a hidden folder like `.agent-docs/`? Many repos already use `docs/` for user-facing docs. Resolved: `docs/`, with `--docs` to point the tool elsewhere.
+- [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed, since staleness checks run in CI.
 - [ ] Are the five doc types right, or are runbooks, meeting notes or others missing?
 - [ ] Should the skill be run by `/nd` commands, by plain requests, or both?
 - [ ] Should `/nd init` also offer a pre-commit hook for `notestradamus check`? Is 30 days the right default for docs with no `touches`?
 - [ ] Should proposed aliases be added quietly, or shown for approval each time?
-- [ ] Which other agents need to read these docs (Cursor, Copilot, Codex)? That decides whether the pointer goes in CLAUDE.md, AGENTS.md or both.
-- [ ] One skill installed per person across all repos, or a copy checked into each repo?
+- [x] Which other agents need to read these docs (Cursor, Copilot, Codex)? That decides whether the pointer goes in CLAUDE.md, AGENTS.md or both. Resolved: both.
+- [x] One skill installed per person across all repos, or a copy checked into each repo? Resolved: one install per person, as a Claude Code plugin.
