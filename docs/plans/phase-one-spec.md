@@ -13,7 +13,7 @@ touches:
 related: []
 status: draft
 last_checked: 2026-12-14
-checked_at_commit: 7284fd9
+checked_at_commit: babf6c2
 ---
 
 # Notestradamus phase one spec
@@ -33,7 +33,7 @@ Not in phase one: semantic or vector search, the knowledge graph, and syncing do
 
 ## What's built
 
-Version 0.1.0 has the skill file, a template for each doc type, and the `notestradamus` command line tool (short name `nd`) with `index` and `check`. The `find`, `new`, `update`, `archive` and `init` skill commands are next.
+Version 0.1.0 has the skill file, a template for each doc type, and the `notestradamus` command line tool (short name `nd`) with `index` and `check`. The templates carry each type's extra fields. The `find`, `new`, `update`, `archive` and `init` skill commands are next.
 
 ## Folder layout
 
