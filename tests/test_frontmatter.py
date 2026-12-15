@@ -38,6 +38,22 @@ class SplitTests(unittest.TestCase):
         with self.assertRaises(FrontMatterError):
             split("---\n- orphan\n---\n")
 
+    def test_inline_list_keeps_quoted_commas(self):
+        meta, _ = split('---\naliases: ["a, b", c, \'d, e\']\n---\n')
+        self.assertEqual(meta["aliases"], ["a, b", "c", "d, e"])
+
+    def test_double_quoted_escapes(self):
+        meta, _ = split('---\ntitle: "a \\" b" # note\npath: "c:\\\\x"\n---\n')
+        self.assertEqual(meta["title"], 'a " b')
+        self.assertEqual(meta["path"], "c:\\x")
+
+    def test_multiline_values_raise_clear_error(self):
+        for marker in (">", "|", ">-", "|+", "> # folded"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(
+                FrontMatterError, "line 2: 'summary' uses a multi-line value; keep it on one line"
+            ):
+                split(f"---\nsummary: {marker}\n  text\n---\n")
+
 
 if __name__ == "__main__":
     unittest.main()
