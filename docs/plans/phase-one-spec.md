@@ -13,7 +13,7 @@ touches:
 related: []
 status: draft
 last_checked: 2026-12-14
-checked_at_commit: 6042b05
+checked_at_commit: 1d65180
 ---
 
 # Notestradamus phase one spec
