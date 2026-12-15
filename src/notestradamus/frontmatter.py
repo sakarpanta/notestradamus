@@ -34,7 +34,8 @@ def _unquoted(value: str, in_list: bool = False):
     """Yield ``(index, char)`` for characters outside quotes. A quote opens
     only at the start of a value, or of an item when ``in_list`` is true, so
     an apostrophe inside a word or after a comma in a plain value stays
-    literal. Inside double quotes, a backslash escapes the next character."""
+    literal. Inside double quotes, a backslash escapes the next character;
+    inside single quotes, a doubled apostrophe is a literal one."""
     openers = ("", "[", ",") if in_list else ("",)
     quote = None
     escaped = False
@@ -43,6 +44,8 @@ def _unquoted(value: str, in_list: bool = False):
             if escaped:
                 escaped = False
             elif quote == '"' and ch == "\\":
+                escaped = True
+            elif quote == "'" and value[i : i + 2] == "''":
                 escaped = True
             elif ch == quote:
                 quote = None
@@ -82,7 +85,7 @@ def _unescape(value: str) -> str:
 def _scalar(value: str):
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-        return _unescape(value[1:-1]) if value[0] == '"' else value[1:-1]
+        return _unescape(value[1:-1]) if value[0] == '"' else value[1:-1].replace("''", "'")
     if value == "" or value in ("~", "null"):
         return None
     if value.startswith("[") and value.endswith("]"):

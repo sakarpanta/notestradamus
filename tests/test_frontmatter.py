@@ -73,6 +73,11 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(meta["summary"], "Retry, 'til it succeeds")
         self.assertEqual(meta["aliases"], ["a", "b, c"])
 
+    def test_doubled_apostrophe_inside_single_quotes(self):
+        meta, _ = split("---\ntitle: 'it''s # not a comment' # note\naliases: ['it''s, fine', b, '']\n---\n")
+        self.assertEqual(meta["title"], "it's # not a comment")
+        self.assertEqual(meta["aliases"], ["it's, fine", "b", ""])
+
 
 if __name__ == "__main__":
     unittest.main()
