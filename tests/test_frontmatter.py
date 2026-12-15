@@ -61,6 +61,18 @@ class SplitTests(unittest.TestCase):
         meta, _ = split("---\naliases:\n  - it's fine\n---\n")
         self.assertEqual(meta["aliases"], ["it's fine"])
 
+    def test_multiline_marker_in_list_item_raises(self):
+        for marker in (">", "|", ">-", "| # c"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(
+                FrontMatterError, "line 3: 'aliases' uses a multi-line value; keep it on one line"
+            ):
+                split(f"---\naliases:\n  - {marker}\n    retry: backoff\n---\n")
+
+    def test_apostrophe_after_comma_in_plain_value_is_literal(self):
+        meta, _ = split("---\nsummary: Retry, 'til it succeeds # note\naliases: [a, 'b, c']\n---\n")
+        self.assertEqual(meta["summary"], "Retry, 'til it succeeds")
+        self.assertEqual(meta["aliases"], ["a", "b, c"])
+
 
 if __name__ == "__main__":
     unittest.main()

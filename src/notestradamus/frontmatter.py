@@ -30,10 +30,12 @@ def split(text: str) -> tuple[dict | None, str]:
     raise FrontMatterError("front matter starts with '---' but never closes")
 
 
-def _unquoted(value: str):
+def _unquoted(value: str, in_list: bool = False):
     """Yield ``(index, char)`` for characters outside quotes. A quote opens
-    only at the start of a token, so an apostrophe inside a word stays
+    only at the start of a value, or of an item when ``in_list`` is true, so
+    an apostrophe inside a word or after a comma in a plain value stays
     literal. Inside double quotes, a backslash escapes the next character."""
+    openers = ("", "[", ",") if in_list else ("",)
     quote = None
     escaped = False
     for i, ch in enumerate(value):
@@ -45,7 +47,7 @@ def _unquoted(value: str):
             elif ch == quote:
                 quote = None
             continue
-        if ch in "'\"" and value[:i].rstrip()[-1:] in ("", "[", ","):
+        if ch in "'\"" and value[:i].rstrip()[-1:] in openers:
             quote = ch
             continue
         yield i, ch
@@ -54,14 +56,14 @@ def _unquoted(value: str):
 
 
 def _strip_comment(value: str) -> str:
-    for i, ch in _unquoted(value):
+    for i, ch in _unquoted(value, in_list=value.lstrip().startswith("[")):
         if ch == "#" and (i == 0 or value[i - 1].isspace()):
             return value[:i].strip()
     return value.strip()
 
 
 def _split_list(inner: str) -> list[str]:
-    cuts = [i for i, ch in _unquoted(inner) if ch == ","]
+    cuts = [i for i, ch in _unquoted(inner, in_list=True) if ch == ","]
     starts = [0] + [c + 1 for c in cuts]
     ends = cuts + [len(inner)]
     return [inner[s:e] for s, e in zip(starts, ends)]
