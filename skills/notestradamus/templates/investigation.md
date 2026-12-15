@@ -5,6 +5,8 @@ summary:
 aliases: []
 touches: []
 related: []
+ticket:
+outcome:
 status: draft
 last_checked:
 checked_at_commit:
