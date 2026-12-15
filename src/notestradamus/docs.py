@@ -1,0 +1,60 @@
+"""Loading docs and their front matter from a repo's docs folder."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .frontmatter import FrontMatterError, split
+
+TYPES = ("explainer", "investigation", "plan", "decision", "status")
+STATUSES = ("draft", "current", "outdated", "archived")
+REQUIRED = ("title", "type", "summary", "status")
+SKIP = {"INDEX.md", "GLOSSARY.md"}
+
+
+@dataclass
+class Doc:
+    path: Path  # relative to the docs folder
+    meta: dict = field(default_factory=dict)
+    error: str | None = None
+
+    @property
+    def title(self) -> str:
+        return self.meta.get("title") or self.path.stem.replace("-", " ")
+
+    def list_field(self, name: str) -> list[str]:
+        value = self.meta.get(name) or []
+        return [v for v in (value if isinstance(value, list) else [value]) if v]
+
+    def problems(self) -> list[str]:
+        if self.error:
+            return [self.error]
+        found = [f"missing '{key}'" for key in REQUIRED if not self.meta.get(key)]
+        if self.meta.get("type") and self.meta["type"] not in TYPES:
+            found.append(f"unknown type '{self.meta['type']}'")
+        if self.meta.get("status") and self.meta["status"] not in STATUSES:
+            found.append(f"unknown status '{self.meta['status']}'")
+        return found
+
+
+def load(docs_dir: Path) -> list[Doc]:
+    """Read every markdown doc under ``docs_dir``, skipping the index, glossary
+    and anything in a folder that starts with ``_`` (such as ``_templates``)."""
+    docs = []
+    for path in sorted(docs_dir.rglob("*.md")):
+        rel = path.relative_to(docs_dir)
+        if rel.name in SKIP and rel.parent == Path("."):
+            continue
+        if any(part.startswith("_") for part in rel.parts[:-1]):
+            continue
+        try:
+            meta, _ = split(path.read_text(encoding="utf-8"))
+        except FrontMatterError as exc:
+            docs.append(Doc(rel, {}, f"bad front matter: {exc}"))
+            continue
+        if meta is None:
+            docs.append(Doc(rel, {}, "no front matter"))
+        else:
+            docs.append(Doc(rel, meta))
+    return docs

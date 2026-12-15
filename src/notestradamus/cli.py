@@ -1,0 +1,65 @@
+"""Command line entry point: ``notestradamus index`` and ``notestradamus check``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .check import check
+from .docs import load
+from .index import render
+
+
+def _args(argv):
+    parser = argparse.ArgumentParser(prog="notestradamus", description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--repo", type=Path, default=Path("."), help="repo root (default: current folder)")
+    parser.add_argument("--docs", default="docs", help="docs folder, relative to the repo root")
+    sub = parser.add_subparsers(dest="command", required=True)
+    idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
+    idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
+    chk = sub.add_parser("check", help="list docs that may be stale or malformed")
+    chk.add_argument("--max-age", type=int, default=30, help="days before a doc with no touches is flagged")
+    chk.add_argument("--json", action="store_true", help="print findings as JSON")
+    return parser.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    args = _args(argv)
+    repo = args.repo.resolve()
+    docs_dir = repo / args.docs
+    if not docs_dir.is_dir():
+        print(f"no docs folder at {docs_dir}", file=sys.stderr)
+        return 2
+    docs = load(docs_dir)
+
+    if args.command == "index":
+        index_path = docs_dir / "INDEX.md"
+        new = render(docs)
+        old = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
+        if args.check:
+            if new != old:
+                print("INDEX.md is out of date; run `notestradamus index`", file=sys.stderr)
+                return 1
+            print("INDEX.md is up to date")
+            return 0
+        index_path.write_text(new, encoding="utf-8")
+        print(f"wrote {index_path.relative_to(repo)} with {sum(1 for d in docs if not d.error)} docs")
+        return 0
+
+    findings = check(repo, docs, max_age_days=args.max_age)
+    if args.json:
+        print(json.dumps([{"doc": f"{args.docs}/{f.doc.as_posix()}", "reason": f.reason} for f in findings], indent=2))
+    elif findings:
+        for f in findings:
+            print(f"{args.docs}/{f.doc.as_posix()}: {f.reason}")
+    else:
+        print(f"all {len(docs)} docs look current")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
