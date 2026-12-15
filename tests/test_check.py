@@ -54,6 +54,18 @@ class CheckTests(unittest.TestCase):
         write(self.repo, "docs/archive/old.md", doc("Old", "plan", touches=["src/gone.py"], status="archived"))
         self.assertEqual(self.reasons(), ["no front matter"])
 
+    def test_flags_last_checked_more_than_a_day_ahead(self):
+        write(self.repo, "docs/status/rollout.md", doc("Rollout", "status", last_checked="2026-12-17"))
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], commit_=self.base, last_checked="2026-12-17"))
+        commit(self.repo, "add docs")
+        self.assertEqual(self.reasons(today=date(2026, 12, 15)), ["last_checked 2026-12-17 is in the future"] * 2)
+        self.assertEqual(self.reasons(today=date(2026, 12, 16)), [])  # one day ahead is timezone slack
+
+    def test_flags_archive_folder_status_mismatch_and_skips_staleness(self):
+        write(self.repo, "docs/archive/old.md", doc("Old", "plan", touches=["src/gone.py"], status="current"))
+        write(self.repo, "docs/archive/stale.md", doc("Stale", "plan", touches=["src/gone.py"], status="outdated"))
+        self.assertEqual(sorted(self.reasons()), ["in archive/ but status is 'current'", "in archive/ but status is 'outdated'"])
+
 
 if __name__ == "__main__":
     unittest.main()
