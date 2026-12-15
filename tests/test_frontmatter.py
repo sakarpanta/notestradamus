@@ -54,6 +54,13 @@ class SplitTests(unittest.TestCase):
             ):
                 split(f"---\nsummary: {marker}\n  text\n---\n")
 
+    def test_unterminated_quote_raises(self):
+        for line in ('aliases: ["retry, backoff, dunning]', 'title: "Fix the thing # wip', 'title: "C:\\temp\\" # note'):
+            with self.subTest(line=line), self.assertRaisesRegex(FrontMatterError, "line 2: unterminated quote"):
+                split(f"---\n{line}\n---\n")
+        meta, _ = split("---\naliases:\n  - it's fine\n---\n")
+        self.assertEqual(meta["aliases"], ["it's fine"])
+
 
 if __name__ == "__main__":
     unittest.main()

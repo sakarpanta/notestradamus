@@ -49,6 +49,8 @@ def _unquoted(value: str):
             quote = ch
             continue
         yield i, ch
+    if quote:
+        raise FrontMatterError("unterminated quote")
 
 
 def _strip_comment(value: str) -> str:
@@ -94,19 +96,22 @@ def parse(lines: list[str]) -> dict:
         line = raw.rstrip()
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        stripped = line.strip()
-        if stripped.startswith("- "):
-            if current_list_key is None:
-                raise FrontMatterError(f"line {number}: list item without a key")
-            data[current_list_key].append(_scalar(_strip_comment(stripped[2:])))
-            continue
-        if ":" not in line:
-            raise FrontMatterError(f"line {number}: expected 'key: value'")
-        key, _, rest = line.partition(":")
-        key = key.strip()
-        rest = _strip_comment(rest)
-        if _MULTILINE.match(rest):
-            raise FrontMatterError(f"line {number}: '{key}' uses a multi-line value; keep it on one line")
+        try:
+            stripped = line.strip()
+            if stripped.startswith("- "):
+                if current_list_key is None:
+                    raise FrontMatterError("list item without a key")
+                data[current_list_key].append(_scalar(_strip_comment(stripped[2:])))
+                continue
+            if ":" not in line:
+                raise FrontMatterError("expected 'key: value'")
+            key, _, rest = line.partition(":")
+            key = key.strip()
+            rest = _strip_comment(rest)
+            if _MULTILINE.match(rest):
+                raise FrontMatterError(f"'{key}' uses a multi-line value; keep it on one line")
+        except FrontMatterError as exc:
+            raise FrontMatterError(f"line {number}: {exc}") from None
         if rest == "":
             data[key] = []
             current_list_key = key
