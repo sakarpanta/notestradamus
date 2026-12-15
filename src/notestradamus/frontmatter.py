@@ -101,7 +101,10 @@ def parse(lines: list[str]) -> dict:
             if stripped.startswith("- "):
                 if current_list_key is None:
                     raise FrontMatterError("list item without a key")
-                data[current_list_key].append(_scalar(_strip_comment(stripped[2:])))
+                item = _strip_comment(stripped[2:])
+                if _MULTILINE.match(item):
+                    raise FrontMatterError(f"'{current_list_key}' uses a multi-line value; keep it on one line")
+                data[current_list_key].append(_scalar(item))
                 continue
             if ":" not in line:
                 raise FrontMatterError("expected 'key: value'")
