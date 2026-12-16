@@ -5,7 +5,8 @@ from pathlib import Path
 from notestradamus.frontmatter import split
 
 ROOT = Path(__file__).resolve().parents[1]
-TYPED = {"find": "Finding docs", "new": "Writing a doc", "update": "Updating a doc", "archive": "Archiving a doc"}
+TYPED = {"find": "Finding docs", "new": "Writing a doc", "update": "Updating a doc", "archive": "Archiving a doc",
+         "init": "Setting up a repo"}
 
 
 def skill(name):
@@ -40,8 +41,16 @@ class SkillTests(unittest.TestCase):
     def test_main_skill_uses_launcher_and_no_stamp(self):
         body = skill("notestradamus")[1]
         self.assertIn("scripts/nd", body)
-        self.assertIn("base folder>/templates/", body)
+        for text in ("_templates/", "nd where", "nd init"):
+            self.assertIn(text, body)
+        self.assertNotIn("base folder>/templates/", body)
         self.assertNotIn("checked_at_commit", body)
+
+    def test_setup_section_covers_private_notes(self):
+        body = skill("notestradamus")[1]
+        section = body.split("## Setting up a repo", 1)[1].split("\n## ", 1)[0]
+        for text in ("--private", "CLAUDE.local.md", ".git/info/exclude", "additionalDirectories"):
+            self.assertIn(text, section)
 
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):

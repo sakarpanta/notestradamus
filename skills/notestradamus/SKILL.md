@@ -9,8 +9,10 @@ Keeps a codebase's working docs in one place, findable by any name, and flags th
 
 ## Running the tool
 
-The tool ships inside this skill. Run it from the repo root as `<this skill's base folder>/scripts/nd <command>`, written `nd` below:
+The tool ships inside this skill. Run it from the repo root as `<this skill's base folder>/scripts/nd <command>`, written `nd` below. Every command works on the docs folder that `nd where` prints: `docs/` in the repo, or a private notes folder outside it. `docs/` below means that folder.
 
+- `nd where`: the docs folder in use and where that choice came from. Exits 1 when the folder is missing.
+- `nd init [--private <folder>]`: set up the docs folder, keeping any file already there. `--private` keeps the notes in a folder outside the repo and saves that choice in this clone's git settings.
 - `nd find <words> [--json] [--limit N] [--all]`: the docs that best match a question, and why each matched. `--all` includes archived docs.
 - `nd index`: rebuild `docs/INDEX.md` from front matter. `nd index --check` exits 1 when it's out of date.
 - `nd check [--json]`: docs whose touched code changed since the doc's last commit, or whose front matter is broken.
@@ -30,7 +32,7 @@ When a search missed and the right doc turned up another way, add the missed sea
 ## Writing a doc
 
 1. Pick the type: explainer, investigation, plan, decision or status. Split a doc that mixes types into two, linked through `related`.
-2. Copy the matching template from `<this skill's base folder>/templates/` into the type's folder under `docs/`.
+2. Copy the matching template from `docs/_templates/` into the type's folder under `docs/`. When `nd where` reports the folder missing, follow "Setting up a repo" first.
 3. Name the file specifically, in kebab-case, one topic per file. Number decisions (`0007-...`). Start investigations with the ticket key, or the date when there is none.
 4. Fill the front matter: `summary` in one sentence, 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, `related` docs, `status` and `last_checked` (today's date). Keep every value on one line.
 5. Run `nd index`, and add any new shared terms to `docs/GLOSSARY.md` as `- term = synonym = synonym`.
@@ -39,7 +41,7 @@ When a search missed and the right doc turned up another way, add the missed sea
 
 1. Re-read every path in the doc's `touches`, and its recent history with `git log -- <touches>`.
 2. Edit the body and `status` to match the code as it is now, and set `last_checked` to today.
-3. Run `nd index`. Committing the edit records the doc as checked.
+3. Run `nd index`. Committing the edit records the doc as checked; for private notes, `last_checked` is the record.
 
 ## Checking for stale docs
 
@@ -49,6 +51,19 @@ Run `nd check`. Report each finding and offer to update the doc through "Updatin
 
 When a plan ships or is dropped, an investigation is resolved, or status work ends:
 
-1. Move the doc with `git mv` into `docs/archive/`.
+1. Move the doc into `docs/archive/`, with `git mv` when the docs are in the repo.
 2. Set `status: archived` and add `outcome`, one line on how it ended.
 3. Run `nd index`.
+
+## Setting up a repo
+
+1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, suggest `~/notes/<repo-name>/` and take any other path.
+2. Run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
+3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others`): moving committed notes out of a shared repo deletes them for everyone else.
+4. Propose a type, a new file name and front matter for each, and show the list for approval.
+5. Move the approved files, with `git mv` when they stay in the repo so their history is kept.
+6. Run `nd index`, and start `docs/GLOSSARY.md` from the shared terms in the docs' aliases.
+7. Add the reading and writing lines, naming the docs folder as `nd where` prints it: "Before searching code to learn how something works, read <folder>/INDEX.md and open any matching doc." and "When you write a doc about this codebase, use the Notestradamus skill to write and file it."
+   - Shared docs: add them to CLAUDE.md and AGENTS.md. When neither exists, ask which to create.
+   - Private notes: add them to `CLAUDE.local.md` at the repo root, and add `CLAUDE.local.md` to `.git/info/exclude` so it stays out of git without touching `.gitignore`. Then ask before adding the notes folder to `permissions.additionalDirectories` in `.claude/settings.local.json`, so reading and editing it doesn't prompt each time; list that file in `.git/info/exclude` too.
+8. Offer the wider line, "When asked to create or write any document, use the Notestradamus skill to write and file it.", for every document request to go through the skill.
