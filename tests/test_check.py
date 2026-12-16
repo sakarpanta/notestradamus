@@ -49,9 +49,30 @@ class CheckTests(unittest.TestCase):
         commit(self.repo, "re-verify")
         self.assertEqual(self.reasons(), [])
 
-    def test_uncommitted_doc_is_not_flagged_for_changes(self):
-        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+    def test_uncommitted_doc_checked_today_is_not_flagged(self):
+        write(self.repo, "docs/explainers/retry.md",
+              doc(touches=["src/retry.py"], last_checked=date.today().isoformat()))
         self.assertEqual(self.reasons(), [])
+
+    def test_uncommitted_doc_flagged_by_commits_after_last_checked(self):
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], last_checked="2000-01-01"))
+        self.assertEqual(self.reasons(), ["touched code changed in 1 commit(s) since last_checked 2000-01-01"])
+
+    def test_doc_outside_repo_uses_last_checked(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        folder = Path(outside.name)
+        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"], last_checked="2000-01-01"))
+        findings = check(self.repo, load(folder), docs_dir=folder)
+        self.assertEqual([f.reason for f in findings],
+                         ["touched code changed in 1 commit(s) since last_checked 2000-01-01"])
+        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"], last_checked=date.today().isoformat()))
+        self.assertEqual(check(self.repo, load(folder), docs_dir=folder), [])
+
+    def test_doc_with_no_commit_and_no_last_checked_is_flagged(self):
+        text = "\n".join(l for l in doc(touches=["src/retry.py"]).splitlines() if not l.startswith("last_checked"))
+        write(self.repo, "docs/explainers/retry.md", text)
+        self.assertIn("no commit and no last_checked date to check against", self.reasons())
 
     def test_ignores_old_checked_at_commit_field(self):
         text = doc(touches=["src/retry.py"]).replace("last_checked:", "checked_at_commit: deadbee\nlast_checked:")
