@@ -32,7 +32,7 @@ Not in phase one: semantic or vector search, the knowledge graph, and syncing do
 
 ## What's built
 
-Version 0.1.0 has the skill file, a template for each doc type, and the `notestradamus` command line tool (short name `nd`) with `index` and `check`. The templates carry each type's extra fields. The skill commands come next, in the order set out under "Build order".
+Version 0.2.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills, and the bundled `notestradamus` tool (short name `nd`) with `index`, `check` and `find`. Part B comes next, as set out under "Build order".
 
 ## Folder layout
 
@@ -189,7 +189,7 @@ The skill's description and the two lines in CLAUDE.md and AGENTS.md cover worki
 
 The plugin already contains the whole repo, including the Python package, so the skills run that copy instead of asking anyone to install it.
 
-- The skill ships a launcher at `skills/notestradamus/scripts/nd`. It finds the package relative to its own path and runs `python3 -m notestradamus` with the current folder as the repo. The skill calls it by the skill's own base folder, which Claude Code gives it when the skill loads.
+- The skill ships a launcher at `skills/notestradamus/scripts/nd`. It finds the package relative to its own path, puts it ahead of any installed copy, and runs it with the current folder as the repo. The skill calls it by the skill's own base folder, which Claude Code gives it when the skill loads.
 - The package keeps running on Python 3.9, the version macOS ships, so the launcher works without installing a newer Python. CI tests 3.9 too.
 - Installing with `pip` stays possible, for CI and for people who want `nd` in their shell. It's no longer the main path in the README.
 - The skills no longer fall back to doing the tool's steps by hand: the tool is always there.

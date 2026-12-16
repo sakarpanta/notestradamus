@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "notestradamus"
-version = "0.1.0"
+version = "0.2.0"
 description = "Keep a codebase's working docs findable by any name, and know when they go stale."
 readme = "README.md"
 license = "MIT"
