@@ -6,7 +6,7 @@ from pathlib import Path
 from notestradamus.check import check
 from notestradamus.docs import load
 
-from .helpers import commit, doc, make_repo, write
+from .helpers import commit, doc, git, make_repo, write
 
 
 class CheckTests(unittest.TestCase):
@@ -68,6 +68,19 @@ class CheckTests(unittest.TestCase):
         reasons = [f.reason for f in check(repo, load(repo / "docs"))]
         self.assertEqual(len(reasons), 1)
         self.assertTrue(reasons[0].startswith("git history unavailable"), reasons[0])
+
+    def test_reports_shallow_clone_instead_of_passing(self):
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        commit(self.repo, "add doc")
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo, "change code")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        clone = Path(tmp.name) / "clone"
+        git(self.repo, "clone", "-q", "--depth", "1", f"file://{self.repo}", str(clone))
+        reasons = [f.reason for f in check(clone, load(clone / "docs"))]
+        self.assertEqual(len(reasons), 1)
+        self.assertIn("shallow clone", reasons[0])
 
     def test_ignores_changes_to_untouched_code(self):
         write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))

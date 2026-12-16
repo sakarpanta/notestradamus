@@ -20,9 +20,9 @@ class TermTests(unittest.TestCase):
         self.assertEqual(terms("How does the retry flow work?", []), [Term("retry"), Term("flow"), Term("work")])
 
     def test_only_question_words_finds_nothing(self):
-        self.assertEqual(terms("how does it", []), [Term("it")])
-        self.assertEqual(terms("how does the", []), [])
-        self.assertEqual(find([RETRY], "how does the", []), [])
+        self.assertEqual(terms("how does it", []), [])
+        self.assertEqual(find([RETRY], "how does it", []), [])
+        self.assertEqual(terms("how do I archive this?", []), [Term("archive")])
 
     def test_glossary_expands_whole_word_entries(self):
         g = [["subscription", "plan", "membership"]]
@@ -42,9 +42,21 @@ class TermTests(unittest.TestCase):
 
     def test_regex_characters_are_literal(self):
         g = [["c++", "cpp"]]
-        self.assertIn(Term("cpp", "c++"), terms("c++ build", g))
+        self.assertEqual(terms("c++ build", g), [Term("c++"), Term("build"), Term("cpp", "c++")])
+        caching = make("explainers/cache.md", "Caching", body="The cache layer.")
+        cpp = make("explainers/cpp.md", "Build", body="Uses c++ templates.")
+        self.assertEqual([r.doc.path.name for r in find([caching, cpp], "c++", [])], ["cpp.md"])
         dotted = make("explainers/ab.md", "A b config", body="axb")
-        self.assertEqual(find([dotted], "a.b", []), find([dotted], "a b", []))
+        self.assertEqual(terms("a.b", []), [Term("a.b")])
+        self.assertEqual(find([dotted], "a.b", []), [])
+
+    def test_short_terms_match_whole_words(self):
+        dbx = make("explainers/dbx.md", "Tools", body="The dbx tool.")
+        db = make("explainers/db.md", "Storage", body="The db layer.")
+        self.assertEqual([r.doc.path.name for r in find([dbx, db], "db", [])], ["db.md"])
+
+    def test_strips_surrounding_punctuation_and_splits_hyphens(self):
+        self.assertEqual(terms('"retry-flow" (work).', []), [Term("retry"), Term("flow"), Term("work")])
 
 
 class FindTests(unittest.TestCase):

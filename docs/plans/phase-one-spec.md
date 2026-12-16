@@ -151,7 +151,7 @@ Rules:
 
 1. Find the last commit that changed the doc's file: `git log -1 --format=%H -- <doc>`.
 2. Run `git log <that commit>..HEAD -- <touches>` to see whether any touched path changed after it.
-3. Flag the doc if a touched path changed after it, or a touched path no longer exists. A doc with no commits yet, because it's new and uncommitted, isn't flagged for changes.
+3. Flag the doc if a touched path changed after it, or a touched path no longer exists. A doc with no commits yet, because it's new and uncommitted, isn't flagged for changes. In a shallow clone, where that history is cut off, each doc with `touches` is flagged as having no history to check, rather than passing.
 4. When an agent or person re-verifies the doc, they edit it: at least `last_checked`, and the body or `status` if needed. Committing that edit is what marks the doc checked.
 
 - A doc edited in the same commit as its code, as a squash merge does, counts as checked against that code.
@@ -198,9 +198,9 @@ The plugin already contains the whole repo, including the Python package, so the
 
 `nd find <words>` returns the docs that best match a question, with the reason each matched. `--json` prints the same for agents and scripts, `--limit` sets how many to show (5 by default), and `--all` includes archived docs.
 
-1. Lower-case the query and split it into terms. Drop common question words, such as "how", "does", "the", "what", "where", "why", "is" and "a", so a question like "how does the retry flow work" searches for "retry", "flow" and "work".
+1. Lower-case the query and split it into terms at spaces, commas, slashes and hyphens, trimming punctuation from each end, so code names like `c++` and `retry.py` stay whole. Drop common question words, such as "how", "does", "the", "what", "where", "why", "is" and "a", so a question like "how does the retry flow work" searches for "retry", "flow" and "work".
 2. Expand through `docs/GLOSSARY.md`. A glossary line such as `- stale = outdated = out of date` is a group of entries. When an entry appears in the query as whole words, ignoring case, every other entry in the group joins the search as a glossary term. Entries of several words, like "out of date", match as a phrase.
-3. Score each doc. A term matches a field when the field contains it starting at a word boundary, ignoring case, so "retry" matches "retrying" and "out of date" matches as a phrase. Each matched term scores 4 in the title or an alias, 2 in the summary and 1 in the body, counted once per field. A glossary term scores half. A term that is both typed and reached through the glossary counts once, as typed.
+3. Score each doc. A term matches a field when the field contains it starting at a word boundary, ignoring case, so "retry" matches "retrying" and "out of date" matches as a phrase. Terms shorter than three characters, such as "db", match whole words only. Each matched term scores 4 in the title or an alias, 2 in the summary and 1 in the body, counted once per field. A glossary term scores half. A term that is both typed and reached through the glossary counts once, as typed.
 4. Sort by score, highest first, then by path. Drop docs that score nothing. Mark outdated docs, and leave archived docs out unless `--all` is given.
 
 Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`.

@@ -36,6 +36,11 @@ def _last_commit(repo: Path, path: Path) -> str | None:
     return result.stdout.strip() or None
 
 
+def _shallow(repo: Path) -> bool:
+    result = _git(repo, "rev-parse", "--is-shallow-repository")
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
 def _parse_date(value) -> date | None:
     try:
         return date.fromisoformat(str(value)) if value else None
@@ -49,6 +54,7 @@ def check(repo: Path, docs: list[Doc], max_age_days: int = 30, today: date | Non
     or that are malformed, misfiled or past ``max_age_days`` with no touches."""
     today = today or date.today()
     docs_dir = docs_dir or repo / "docs"
+    shallow = _shallow(repo)
     findings: list[Finding] = []
     for doc in docs:
         for problem in doc.problems():
@@ -70,7 +76,10 @@ def check(repo: Path, docs: list[Doc], max_age_days: int = 30, today: date | Non
         for path in missing:
             findings.append(Finding(doc.path, f"touched path no longer exists: {path}"))
         present = [p for p in touches if p not in missing]
-        if present:
+        if present and shallow:
+            findings.append(Finding(doc.path, "git history unavailable: shallow clone; "
+                                              "fetch the full history (fetch-depth: 0 on GitHub Actions)"))
+        elif present:
             try:
                 last = _last_commit(repo, docs_dir / doc.path)
                 commits = _changed_since(repo, last, present) if last else []

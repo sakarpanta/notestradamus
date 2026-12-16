@@ -40,6 +40,7 @@ class SkillTests(unittest.TestCase):
     def test_main_skill_uses_launcher_and_no_stamp(self):
         body = skill("notestradamus")[1]
         self.assertIn("scripts/nd", body)
+        self.assertIn("base folder>/templates/", body)
         self.assertNotIn("checked_at_commit", body)
 
     def test_pointer_files_have_reading_and_writing_lines(self):

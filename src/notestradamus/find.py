@@ -9,9 +9,13 @@ from pathlib import Path
 
 from .docs import Doc
 
-QUESTION_WORDS = frozenset(
-    {"a", "an", "the", "how", "does", "do", "what", "where", "why", "when", "which", "who", "is", "are"}
-)
+QUESTION_WORDS = frozenset("""
+    a an the how does do did what where why when which who is are was it its i me my we our you your
+    of to in on at for from by with about and or can could should would will be this that there any
+""".split())
+_SPLIT = re.compile(r"[\s,;/-]+")
+_EDGES = "\"'`.?!:()[]{}<>"
+SHORT = 3  # terms shorter than this match whole words only
 WEIGHTS = {"title": 4, "alias": 4, "summary": 2, "body": 1}
 
 
@@ -35,6 +39,7 @@ class Result:
 
 
 def _pattern(text: str, whole: bool) -> re.Pattern:
+    whole = whole or len(text) < SHORT
     words = r"\s+".join(re.escape(w) for w in text.split())
     return re.compile(r"(?<!\w)" + words + (r"(?!\w)" if whole else ""), re.IGNORECASE)
 
@@ -58,8 +63,8 @@ def terms(query: str, glossary: list[list[str]]) -> list[Term]:
     """Typed terms first, in query order, then the glossary terms they bring in."""
     lowered = query.lower()
     typed: list[str] = []
-    for word in re.findall(r"\w+", lowered):
-        if word not in QUESTION_WORDS and word not in typed:
+    for word in (w.strip(_EDGES) for w in _SPLIT.split(lowered)):
+        if re.search(r"\w", word) and word not in QUESTION_WORDS and word not in typed:
             typed.append(word)
     result = [Term(t) for t in typed]
     seen = set(typed)

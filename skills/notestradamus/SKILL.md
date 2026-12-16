@@ -30,7 +30,7 @@ When a search missed and the right doc turned up another way, add the missed sea
 ## Writing a doc
 
 1. Pick the type: explainer, investigation, plan, decision or status. Split a doc that mixes types into two, linked through `related`.
-2. Copy the matching template from `templates/` into the type's folder under `docs/`.
+2. Copy the matching template from `<this skill's base folder>/templates/` into the type's folder under `docs/`.
 3. Name the file specifically, in kebab-case, one topic per file. Number decisions (`0007-...`). Start investigations with the ticket key, or the date when there is none.
 4. Fill the front matter: `summary` in one sentence, 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, `related` docs, `status` and `last_checked` (today's date). Keep every value on one line.
 5. Run `nd index`, and add any new shared terms to `docs/GLOSSARY.md` as `- term = synonym = synonym`.
