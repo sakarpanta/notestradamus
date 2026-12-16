@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from pathlib import Path
@@ -58,6 +59,17 @@ class SkillTests(unittest.TestCase):
             self.assertIn("read docs/INDEX.md", text)
             self.assertIn("use the Notestradamus skill to write and file it.", text)
 
+
+    def test_marketplace_lists_the_plugin_from_the_repo_root(self):
+        market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+        plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(market["name"], "notestradamus")
+        self.assertTrue(market["owner"]["name"])
+        self.assertEqual(len(market["plugins"]), 1)
+        entry = market["plugins"][0]
+        self.assertEqual(entry["name"], plugin["name"])
+        self.assertEqual(entry["source"], "./")
+        self.assertNotIn("version", entry)
 
 if __name__ == "__main__":
     unittest.main()
