@@ -1,11 +1,13 @@
 import io
+import tempfile
 import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 from notestradamus.cli import main
 
-from .helpers import commit, doc, make_repo, write
+from .helpers import commit, doc, git, make_repo, write
 
 
 class CliTests(unittest.TestCase):
@@ -75,6 +77,41 @@ class CliTests(unittest.TestCase):
         code, out = self.run_cli("find", "zebra", "--json")
         self.assertEqual((code, json.loads(out)), (1, []))
 
+
+    def test_where_prints_folder_and_source(self):
+        self.assertEqual(self.run_cli("where"), (0, "docs (default)\n"))
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        folder = Path(outside.name).resolve()
+        git(self.repo, "config", "notestradamus.docs", str(folder))
+        self.assertEqual(self.run_cli("where"), (0, f"{folder} (from git config notestradamus.docs)\n"))
+
+    def test_where_reports_a_missing_folder(self):
+        git(self.repo, "config", "notestradamus.docs", "/no/such/notes")
+        code, out = self.run_cli("where")
+        self.assertEqual(code, 1)
+        self.assertIn("/no/such/notes", out)
+        self.assertIn("missing: run nd init", out)
+
+    def test_missing_folder_names_its_source(self):
+        git(self.repo, "config", "notestradamus.docs", "/no/such/notes")
+        code, out = self.run_cli("check")
+        self.assertEqual(code, 2)
+        for part in ("/no/such/notes", "git config notestradamus.docs", "nd init"):
+            self.assertIn(part, out)
+
+    def test_outside_folder_prints_absolute_paths(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        folder = Path(outside.name).resolve()
+        write(folder, "explainers/retry.md", doc())
+        git(self.repo, "config", "notestradamus.docs", str(folder))
+        code, out = self.run_cli("index")
+        self.assertEqual(code, 0, out)
+        self.assertIn(str(folder / "INDEX.md"), out)
+        code, out = self.run_cli("find", "retry")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"{folder}/explainers/retry.md: Retry flow", out)
 
 if __name__ == "__main__":
     unittest.main()

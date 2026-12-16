@@ -1,4 +1,4 @@
-"""Command line entry point: ``notestradamus index``, ``check`` and ``find``."""
+"""Command line entry point: ``notestradamus where``, ``index``, ``check`` and ``find``."""
 
 from __future__ import annotations
 
@@ -12,14 +12,17 @@ from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
 from .index import render
+from .location import resolve, show
 
 
 def _args(argv):
     parser = argparse.ArgumentParser(prog="notestradamus", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", type=Path, default=Path("."), help="repo root (default: current folder)")
-    parser.add_argument("--docs", default="docs", help="docs folder, relative to the repo root")
+    parser.add_argument("--docs", default=None,
+                        help="docs folder, relative to the repo root (default: the notestradamus.docs git setting, else docs)")
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("where", help="print the docs folder in use and where that choice came from")
     idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
     chk = sub.add_parser("check", help="list docs that may be stale or malformed")
@@ -33,12 +36,12 @@ def _args(argv):
     return parser.parse_args(argv)
 
 
-def _find(args, docs, docs_dir) -> int:
+def _find(args, docs, docs_dir, repo) -> int:
     query = " ".join(args.words)
     results = find(docs, query, load_glossary(docs_dir / "GLOSSARY.md"), include_archived=args.all)[: args.limit]
     if args.json:
         print(json.dumps([{
-            "doc": f"{args.docs}/{r.doc.path.as_posix()}",
+            "doc": show(docs_dir / r.doc.path, repo),
             "title": r.doc.title,
             "status": r.doc.meta.get("status"),
             "score": r.score,
@@ -49,7 +52,7 @@ def _find(args, docs, docs_dir) -> int:
     for r in [] if args.json else results:
         status = r.doc.meta.get("status")
         warning = " — outdated, don't rely on it" if status == "outdated" else ""
-        print(f"{args.docs}/{r.doc.path.as_posix()}: {r.doc.title} ({status}, score {r.score:g}){warning}")
+        print(f"{show(docs_dir / r.doc.path, repo)}: {r.doc.title} ({status}, score {r.score:g}){warning}")
         print("  " + "; ".join(describe(h) for h in r.hits))
     return 0 if results else 1
 
@@ -57,9 +60,15 @@ def _find(args, docs, docs_dir) -> int:
 def main(argv=None) -> int:
     args = _args(argv)
     repo = args.repo.resolve()
-    docs_dir = repo / args.docs
+    location = resolve(repo, args.docs)
+    docs_dir = location.path
+    origin = "default" if location.source == "default" else f"from {location.source}"
+    if args.command == "where":
+        missing = "" if docs_dir.is_dir() else " — missing: run nd init"
+        print(f"{show(docs_dir, repo)} ({origin}){missing}")
+        return 0 if docs_dir.is_dir() else 1
     if not docs_dir.is_dir():
-        print(f"no docs folder at {docs_dir}", file=sys.stderr)
+        print(f"no docs folder at {show(docs_dir, repo)} ({origin}); run nd init", file=sys.stderr)
         return 2
     docs = load(docs_dir)
 
@@ -74,18 +83,18 @@ def main(argv=None) -> int:
             print("INDEX.md is up to date")
             return 0
         index_path.write_text(new, encoding="utf-8")
-        print(f"wrote {index_path.relative_to(repo)} with {sum(1 for d in docs if not d.error)} docs")
+        print(f"wrote {show(index_path, repo)} with {sum(1 for d in docs if not d.error)} docs")
         return 0
 
     if args.command == "find":
-        return _find(args, docs, docs_dir)
+        return _find(args, docs, docs_dir, repo)
 
     findings = check(repo, docs, max_age_days=args.max_age, docs_dir=docs_dir)
     if args.json:
-        print(json.dumps([{"doc": f"{args.docs}/{f.doc.as_posix()}", "reason": f.reason} for f in findings], indent=2))
+        print(json.dumps([{"doc": show(docs_dir / f.doc, repo), "reason": f.reason} for f in findings], indent=2))
     elif findings:
         for f in findings:
-            print(f"{args.docs}/{f.doc.as_posix()}: {f.reason}")
+            print(f"{show(docs_dir / f.doc, repo)}: {f.reason}")
     else:
         print(f"all {len(docs)} docs look current")
     return 1 if findings else 0
