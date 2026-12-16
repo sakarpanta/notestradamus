@@ -113,5 +113,37 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn(f"{folder}/explainers/retry.md: Retry flow", out)
 
+    def test_init_sets_up_default_folder_and_reports(self):
+        code, out = self.run_cli("init")
+        self.assertEqual(code, 0, out)
+        self.assertIn("created docs/INDEX.md", out)
+        self.assertIn("created docs/_templates/plan.md", out)
+        code, out = self.run_cli("init")
+        self.assertEqual(code, 0, out)
+        self.assertIn("kept docs/INDEX.md", out)
+        self.assertNotIn("created", out)
+
+    def test_init_private_then_where(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        folder = Path(outside.name).resolve() / "notes"
+        before = git(self.repo, "status", "--porcelain")
+        code, out = self.run_cli("init", "--private", str(folder))
+        self.assertEqual(code, 0, out)
+        self.assertTrue((folder / "_templates" / "explainer.md").is_file())
+        self.assertEqual(self.run_cli("where"), (0, f"{folder} (from git config notestradamus.docs)\n"))
+        self.assertEqual(git(self.repo, "status", "--porcelain"), before)
+
+    def test_init_private_outside_git_exits_2(self):
+        plain = tempfile.TemporaryDirectory()
+        self.addCleanup(plain.cleanup)
+        target = Path(plain.name) / "notes"
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(["--repo", plain.name, "init", "--private", str(target)])
+        self.assertEqual(code, 2)
+        self.assertIn("not a git repo", err.getvalue())
+        self.assertFalse(target.exists())
+
 if __name__ == "__main__":
     unittest.main()

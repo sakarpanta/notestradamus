@@ -1,4 +1,4 @@
-"""Command line entry point: ``notestradamus where``, ``index``, ``check`` and ``find``."""
+"""Command line entry point: ``notestradamus init``, ``where``, ``index``, ``check`` and ``find``."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from .docs import load
 from .find import describe, find, load_glossary
 from .index import render
 from .location import resolve, show
+from .scaffold import scaffold, set_private
 
 
 def _args(argv):
@@ -22,6 +23,9 @@ def _args(argv):
     parser.add_argument("--docs", default=None,
                         help="docs folder, relative to the repo root (default: the notestradamus.docs git setting, else docs)")
     sub = parser.add_subparsers(dest="command", required=True)
+    ini = sub.add_parser("init", help="set up the docs folder: INDEX.md, GLOSSARY.md and _templates/")
+    ini.add_argument("--private", metavar="FOLDER",
+                     help="keep private notes in FOLDER, outside the repo, saved in this clone's git settings")
     sub.add_parser("where", help="print the docs folder in use and where that choice came from")
     idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
@@ -60,6 +64,12 @@ def _find(args, docs, docs_dir, repo) -> int:
 def main(argv=None) -> int:
     args = _args(argv)
     repo = args.repo.resolve()
+    if args.command == "init" and args.private:
+        try:
+            set_private(repo, args.private)
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
     location = resolve(repo, args.docs)
     docs_dir = location.path
     origin = "default" if location.source == "default" else f"from {location.source}"
@@ -67,6 +77,10 @@ def main(argv=None) -> int:
         missing = "" if docs_dir.is_dir() else " — missing: run nd init"
         print(f"{show(docs_dir, repo)} ({origin}){missing}")
         return 0 if docs_dir.is_dir() else 1
+    if args.command == "init":
+        for path, created in scaffold(docs_dir):
+            print(f"{'created' if created else 'kept'} {show(path, repo)}")
+        return 0
     if not docs_dir.is_dir():
         print(f"no docs folder at {show(docs_dir, repo)} ({origin}); run nd init", file=sys.stderr)
         return 2
