@@ -229,6 +229,7 @@ When a search misses and the right doc turns up later, the agent adds the missed
 - **Part A, now:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
 - **Part B, later:** a front matter editor, `nd new`, `nd archive` and `nd mark-checked`, which sets `last_checked` to today after an update and refuses when a touched path is missing or has uncommitted changes.
 - **Later still:** the hooks in "Reliable triggering".
+- **Follow-up:** files that belong to a doc, such as a script that reproduces a bug or a query an explainer relies on. Each doc may have a folder of the same name beside it, like `investigations/PAY-1423-duplicate-charges/repro.py`, listed in a new `files:` field. `find` matches their names, `check` flags a listed file that's missing, and the skill saves such scripts there instead of in a scratch folder. Today the tool reads only `.md` files, so a script in the docs folder is neither flagged nor findable.
 
 Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself, setting `last_checked` to today whenever it re-verifies a doc.
 
