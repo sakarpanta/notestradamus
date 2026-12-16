@@ -50,7 +50,8 @@ class SkillTests(unittest.TestCase):
     def test_setup_section_covers_private_notes(self):
         body = skill("notestradamus")[1]
         section = body.split("## Setting up a repo", 1)[1].split("\n## ", 1)[0]
-        for text in ("--private", "CLAUDE.local.md", ".git/info/exclude", "additionalDirectories"):
+        for text in ("--private", "CLAUDE.local.md", ".git/info/exclude", "additionalDirectories",
+                     "git ls-files --others --exclude-standard"):
             self.assertIn(text, section)
 
     def test_pointer_files_have_reading_and_writing_lines(self):

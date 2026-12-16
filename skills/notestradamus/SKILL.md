@@ -59,7 +59,7 @@ When a plan ships or is dropped, an investigation is resolved, or status work en
 
 1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, suggest `~/notes/<repo-name>/` and take any other path.
 2. Run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
-3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others`): moving committed notes out of a shared repo deletes them for everyone else.
+3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others --exclude-standard`): moving committed notes out of a shared repo deletes them for everyone else.
 4. Propose a type, a new file name and front matter for each, and show the list for approval.
 5. Move the approved files, with `git mv` when they stay in the repo so their history is kept.
 6. Run `nd index`, and start `docs/GLOSSARY.md` from the shared terms in the docs' aliases.

@@ -28,12 +28,16 @@ def _changed_since(repo: Path, commit: str, paths: list[str]) -> list[str]:
 
 
 def _changed_after(repo: Path, day: date, paths: list[str]) -> list[str]:
-    """Commits to ``paths`` after ``day``; commits from the day itself don't count."""
+    """Commits to ``paths`` after ``day``; commits from the day itself don't count.
+    The first-parent pass also catches a merge that brought in older commits."""
     since = f"{day + timedelta(days=1)}T00:00:00"
-    result = _git(repo, "log", "--format=%h", f"--since={since}", "--", *paths)
-    if result.returncode != 0:
-        raise ValueError(result.stderr.strip() or "git log failed")
-    return result.stdout.split()
+    commits: list[str] = []
+    for extra in ([], ["--first-parent"]):
+        result = _git(repo, "log", "--format=%h", *extra, f"--since={since}", "--", *paths)
+        if result.returncode != 0:
+            raise ValueError(result.stderr.strip() or "git log failed")
+        commits += [c for c in result.stdout.split() if c not in commits]
+    return commits
 
 
 def _inside(path: Path, repo: Path) -> bool:

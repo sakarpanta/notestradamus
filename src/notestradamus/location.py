@@ -22,6 +22,12 @@ def _setting(repo: Path) -> str | None:
     return result.stdout.strip() or None
 
 
+def toplevel(path: Path) -> Path:
+    """The git repo's top folder when ``path`` is inside one, else ``path``."""
+    result = subprocess.run(["git", "-C", str(path), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return Path(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else path
+
+
 def resolve(repo: Path, flag: str | None) -> Location:
     if flag:
         return Location(repo / Path(flag).expanduser(), "--docs")

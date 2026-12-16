@@ -1,8 +1,10 @@
 import io
+import subprocess
 import tempfile
 import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from pathlib import Path
 
 from notestradamus.cli import main
@@ -144,6 +146,53 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("not a git repo", err.getvalue())
         self.assertFalse(target.exists())
+
+    def test_private_notes_checked_from_a_subfolder_use_the_repo_root(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        folder = Path(outside.name).resolve()
+        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"], last_checked=date.today().isoformat()))
+        git(self.repo, "config", "notestradamus.docs", str(folder))
+        (self.repo / "src" / "sub").mkdir()
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(["--repo", str(self.repo / "src" / "sub"), "check"])
+        self.assertEqual(code, 0, out.getvalue() + err.getvalue())
+
+    def test_init_from_a_subfolder_sets_up_the_root_docs(self):
+        (self.repo / "src" / "sub").mkdir()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(main(["--repo", str(self.repo / "src" / "sub"), "init"]), 0)
+        self.assertTrue((self.repo / "docs" / "_templates").is_dir())
+        self.assertFalse((self.repo / "src" / "sub" / "docs").exists())
+
+    def test_init_private_with_docs_flag_is_refused(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        code, out = self.run_cli("--docs", "other", "init", "--private", str(Path(outside.name) / "notes"))
+        self.assertEqual(code, 2)
+        self.assertIn("not both", out)
+        self.assertFalse((self.repo / "other").exists())
+        self.assertEqual(subprocess.run(["git", "-C", str(self.repo), "config", "--get", "notestradamus.docs"],
+                                        capture_output=True).returncode, 1)
+
+    def test_init_private_at_a_file_exits_2_and_saves_nothing(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        target = Path(outside.name) / "a-file"
+        target.write_text("x", encoding="utf-8")
+        code, out = self.run_cli("init", "--private", str(target))
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(subprocess.run(["git", "-C", str(self.repo), "config", "--get", "notestradamus.docs"],
+                                        capture_output=True).returncode, 1)
+
+    def test_init_private_inside_the_repo_is_refused(self):
+        code, out = self.run_cli("init", "--private", str(self.repo / "notes"))
+        self.assertEqual(code, 2)
+        self.assertIn("inside the repo", out)
+        self.assertFalse((self.repo / "notes").exists())
 
 if __name__ == "__main__":
     unittest.main()

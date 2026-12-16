@@ -28,14 +28,25 @@ def scaffold(docs_dir: Path) -> list[tuple[Path, bool]]:
     return entries
 
 
-def set_private(repo: Path, folder: str) -> Path:
-    """Store ``folder``, made absolute, as this clone's docs folder in its own
-    git settings, which are never committed."""
+def private_folder(repo: Path, folder: str) -> Path:
+    """``folder`` made absolute, after checking that ``repo`` is a git repo and
+    that the folder is outside it. Raises ValueError otherwise."""
     if subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-dir"], capture_output=True).returncode != 0:
         raise ValueError(f"not a git repo: {repo}")
     path = Path(folder).expanduser()
     if not path.is_absolute():
         path = (Path.cwd() / path).resolve()
+    try:
+        path.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return path
+    raise ValueError(f"{path} is inside the repo; private notes go in a folder outside it")
+
+
+def set_private(repo: Path, folder: str) -> Path:
+    """Store ``folder``, made absolute, as this clone's docs folder in its own
+    git settings, which are never committed."""
+    path = private_folder(repo, folder)
     result = subprocess.run(["git", "-C", str(repo), "config", KEY, str(path)], capture_output=True, text=True)
     if result.returncode != 0:
         raise ValueError(result.stderr.strip() or "git config failed")

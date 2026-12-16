@@ -6,7 +6,7 @@ from pathlib import Path
 from notestradamus.check import check
 from notestradamus.docs import load
 
-from .helpers import commit, doc, git, make_repo, write
+from .helpers import commit, doc, git, git_env, make_repo, write
 
 
 class CheckTests(unittest.TestCase):
@@ -137,6 +137,19 @@ class CheckTests(unittest.TestCase):
         write(self.repo, "docs/archive/stale.md", doc("Stale", "plan", touches=["src/gone.py"], status="outdated"))
         self.assertEqual(sorted(self.reasons()), ["in archive/ but status is 'current'", "in archive/ but status is 'outdated'"])
 
+
+    def test_uncommitted_doc_flagged_by_a_merge_after_last_checked(self):
+        dated = lambda day: {"GIT_AUTHOR_DATE": f"{day}T12:00:00", "GIT_COMMITTER_DATE": f"{day}T12:00:00"}
+        write(self.repo, "src/other.py", "y = 1\n")
+        git_env(self.repo, dated("2000-01-01"), "add", "-A")
+        git_env(self.repo, dated("2000-01-01"), "commit", "-q", "-m", "old code")
+        git(self.repo, "checkout", "-q", "-b", "feature")
+        write(self.repo, "src/other.py", "y = 2\n")
+        git_env(self.repo, dated("2001-01-01"), "commit", "-q", "-am", "feature work")
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "merge feature", "feature")
+        write(self.repo, "docs/explainers/other.md", doc(touches=["src/other.py"], last_checked="2002-01-01"))
+        self.assertEqual(self.reasons(), ["touched code changed in 1 commit(s) since last_checked 2002-01-01"])
 
 if __name__ == "__main__":
     unittest.main()

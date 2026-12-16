@@ -12,8 +12,8 @@ from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
 from .index import render
-from .location import resolve, show
-from .scaffold import scaffold, set_private
+from .location import resolve, show, toplevel
+from .scaffold import private_folder, scaffold, set_private
 
 
 def _args(argv):
@@ -61,15 +61,30 @@ def _find(args, docs, docs_dir, repo) -> int:
     return 0 if results else 1
 
 
+def _init(args, repo) -> int:
+    if args.private and args.docs:
+        print("use --docs or --private, not both", file=sys.stderr)
+        return 2
+    try:
+        if args.private:
+            folder = private_folder(repo, args.private)
+            entries = scaffold(folder)
+            set_private(repo, str(folder))  # saved only once the folder is set up
+        else:
+            entries = scaffold(resolve(repo, args.docs).path)
+    except (ValueError, OSError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    for path, created in entries:
+        print(f"{'created' if created else 'kept'} {show(path, repo)}")
+    return 0
+
+
 def main(argv=None) -> int:
     args = _args(argv)
-    repo = args.repo.resolve()
-    if args.command == "init" and args.private:
-        try:
-            set_private(repo, args.private)
-        except ValueError as exc:
-            print(exc, file=sys.stderr)
-            return 2
+    repo = toplevel(args.repo.resolve())
+    if args.command == "init":
+        return _init(args, repo)
     location = resolve(repo, args.docs)
     docs_dir = location.path
     origin = "default" if location.source == "default" else f"from {location.source}"
@@ -77,10 +92,6 @@ def main(argv=None) -> int:
         missing = "" if docs_dir.is_dir() else " — missing: run nd init"
         print(f"{show(docs_dir, repo)} ({origin}){missing}")
         return 0 if docs_dir.is_dir() else 1
-    if args.command == "init":
-        for path, created in scaffold(docs_dir):
-            print(f"{'created' if created else 'kept'} {show(path, repo)}")
-        return 0
     if not docs_dir.is_dir():
         print(f"no docs folder at {show(docs_dir, repo)} ({origin}); run nd init", file=sys.stderr)
         return 2

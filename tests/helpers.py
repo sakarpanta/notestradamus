@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -7,6 +8,15 @@ def git(repo: Path, *args: str) -> str:
     result = subprocess.run(
         ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
         capture_output=True, text=True, check=True,
+    )
+    return result.stdout.strip()
+
+
+def git_env(repo: Path, env: dict, *args: str) -> str:
+    """``git`` with extra environment, such as GIT_COMMITTER_DATE."""
+    result = subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
+        capture_output=True, text=True, check=True, env={**os.environ, **env},
     )
     return result.stdout.strip()
 

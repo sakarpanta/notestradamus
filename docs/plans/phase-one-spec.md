@@ -64,7 +64,7 @@ The folder is `docs/` at the repo root unless the person chose private notes (be
 One person can keep private notes on a repo they share with others, with nothing committed to it.
 
 - The notes live in a folder outside the repo, `~/notes/<repo-name>/` unless the person picks another path. Outside is safer than a hidden folder inside the repo, which `git clean -fdx` or deleting the clone would wipe, and which could collide with the repo's own `docs/`. The folder can be its own git repo for history or backup; staleness doesn't depend on it.
-- `nd init --private <folder>` sets up the folder and stores its path in the repo's own git settings, `git config notestradamus.docs <folder>`. That lives in `.git/config`, so it's never committed and applies to that clone only.
+- `nd init --private <folder>` sets up the folder and stores its path in the repo's own git settings, `git config notestradamus.docs <folder>`. That lives in `.git/config`, so it's never committed and applies to that clone only. It refuses a folder inside the repo, where the notes could end up committed, and saves the setting only once the folder is set up.
 - Every command finds the folder the same way: `--docs` first, then the `notestradamus.docs` git setting, then `docs/`. `nd where` prints the folder in use and where that choice came from, for when the person forgets.
 - The reading and writing lines go in `CLAUDE.local.md` at the repo root, which Claude Code loads on its own, and name the notes folder. `/notestradamus:init` adds `CLAUDE.local.md` to `.git/info/exclude`, the personal ignore list, so `.gitignore` stays untouched. Agents that read only AGENTS.md have no personal equivalent and won't see the lines.
 - Claude Code asks before reading or editing outside the repo, so `/notestradamus:init` offers to add the notes folder to `permissions.additionalDirectories` in the repo's `.claude/settings.local.json`, also listed in `.git/info/exclude`. It asks before changing that file.
@@ -166,7 +166,7 @@ Rules:
 2. Run `git log <that commit>..HEAD -- <touches>` to see whether any touched path changed after it.
 3. Flag the doc if a touched path changed after it, or a touched path no longer exists. In a shallow clone, where that history is cut off, each doc with `touches` is flagged as having no history to check, rather than passing.
 
-A doc with no commit in the code repo, because it's private notes outside the repo or not committed yet, is checked against its `last_checked` date instead: any commit to a touched path after that day flags it. Commits from the day itself don't count, so a doc written today isn't flagged by today's work; the cost is that later changes on the same day are missed until the next check after it.
+A doc with no commit in the code repo, because it's private notes outside the repo or not committed yet, is checked against its `last_checked` date instead: any commit to a touched path after that day flags it, including a merge that brings in work written earlier. Commits from the day itself don't count, so a doc written today isn't flagged by today's work; the cost is that later changes on the same day are missed until the next check after it.
 4. When an agent or person re-verifies the doc, they edit it: at least `last_checked`, and the body or `status` if needed. Committing that edit is what marks the doc checked.
 
 - A doc edited in the same commit as its code, as a squash merge does, counts as checked against that code.
@@ -206,7 +206,7 @@ The plugin already contains the whole repo, including the Python package, so the
 
 - The repo is its own marketplace: `.claude-plugin/marketplace.json` lists the one plugin, read from the repo root. `/plugin marketplace add sakarpanta/notestradamus`, or a local path, then `/plugin install notestradamus@notestradamus` installs it. `claude --plugin-dir <path>` loads a working copy for one session.
 
-- The skill ships a launcher at `skills/notestradamus/scripts/nd`. It finds the package relative to its own path, puts it ahead of any installed copy, and runs it with the current folder as the repo. The skill calls it by the skill's own base folder, which Claude Code gives it when the skill loads.
+- The skill ships a launcher at `skills/notestradamus/scripts/nd`. It finds the package relative to its own path, puts it ahead of any installed copy, and runs it with the repo's top folder as the repo, found from the current folder, so it works from a subfolder too. The skill calls it by the skill's own base folder, which Claude Code gives it when the skill loads.
 - The package keeps running on Python 3.9, the version macOS ships, so the launcher works without installing a newer Python. CI tests 3.9 too.
 - Installing with `pip` stays possible, for CI and for people who want `nd` in their shell. It's no longer the main path in the README.
 - The skills no longer fall back to doing the tool's steps by hand: the tool is always there.
