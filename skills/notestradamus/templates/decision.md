@@ -9,7 +9,6 @@ supersedes: []
 superseded_by: []
 status: draft
 last_checked:
-checked_at_commit:
 ---
 
 # Title

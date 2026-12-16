@@ -1,5 +1,7 @@
+import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
 
 from notestradamus.check import check
 from notestradamus.docs import load
@@ -11,7 +13,7 @@ class CheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp, self.repo = make_repo()
         write(self.repo, "src/retry.py", "x = 1\n")
-        self.base = commit(self.repo, "add code")
+        commit(self.repo, "add code")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -21,28 +23,63 @@ class CheckTests(unittest.TestCase):
         return [f.reason for f in findings]
 
     def test_current_doc_has_no_findings(self):
-        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], commit_=self.base))
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
         commit(self.repo, "add doc")
         self.assertEqual(self.reasons(), [])
 
-    def test_flags_doc_when_touched_code_changes(self):
-        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], commit_=self.base))
+    def test_flags_doc_when_touched_code_changes_after_doc_commit(self):
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        doc_commit = commit(self.repo, "add doc")
         write(self.repo, "src/retry.py", "x = 2\n")
         commit(self.repo, "change code")
-        self.assertEqual(self.reasons(), [f"touched code changed in 1 commit(s) since {self.base}"])
+        self.assertEqual(self.reasons(), [f"touched code changed in 1 commit(s) since {doc_commit}"])
+
+    def test_doc_edited_with_its_code_counts_as_checked(self):  # a squash merge
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo, "squash")
+        self.assertEqual(self.reasons(), [])
+
+    def test_editing_the_doc_marks_it_checked(self):
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        commit(self.repo, "add doc")
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo, "change code")
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], last_checked="2026-12-15"))
+        commit(self.repo, "re-verify")
+        self.assertEqual(self.reasons(), [])
+
+    def test_uncommitted_doc_is_not_flagged_for_changes(self):
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        self.assertEqual(self.reasons(), [])
+
+    def test_ignores_old_checked_at_commit_field(self):
+        text = doc(touches=["src/retry.py"]).replace("last_checked:", "checked_at_commit: deadbee\nlast_checked:")
+        write(self.repo, "docs/explainers/retry.md", text)
+        commit(self.repo, "add doc")
+        self.assertEqual(self.reasons(), [])
+
+    def test_reports_when_git_history_is_unavailable(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        repo = Path(tmp.name)
+        write(repo, "src/retry.py", "x = 1\n")
+        write(repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        reasons = [f.reason for f in check(repo, load(repo / "docs"))]
+        self.assertEqual(len(reasons), 1)
+        self.assertTrue(reasons[0].startswith("git history unavailable"), reasons[0])
 
     def test_ignores_changes_to_untouched_code(self):
-        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], commit_=self.base))
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+        commit(self.repo, "add doc")
         write(self.repo, "src/other.py", "y = 1\n")
         commit(self.repo, "other change")
         self.assertEqual(self.reasons(), [])
 
-    def test_flags_missing_paths_and_unknown_commits(self):
-        write(self.repo, "docs/explainers/gone.md", doc(touches=["src/gone.py"], commit_=self.base))
-        write(self.repo, "docs/explainers/bad.md", doc("Bad", touches=["src/retry.py"], commit_="deadbee"))
-        reasons = self.reasons()
-        self.assertIn("touched path no longer exists: src/gone.py", reasons)
-        self.assertIn("unknown checked_at_commit 'deadbee'", reasons)
+    def test_flags_missing_paths(self):
+        write(self.repo, "docs/explainers/gone.md", doc(touches=["src/gone.py"]))
+        commit(self.repo, "add doc")
+        self.assertEqual(self.reasons(), ["touched path no longer exists: src/gone.py"])
 
     def test_docs_without_touches_fall_back_to_age(self):
         write(self.repo, "docs/status/rollout.md", doc("Rollout", "status", last_checked="2026-10-01"))
@@ -56,7 +93,7 @@ class CheckTests(unittest.TestCase):
 
     def test_flags_last_checked_more_than_a_day_ahead(self):
         write(self.repo, "docs/status/rollout.md", doc("Rollout", "status", last_checked="2026-12-17"))
-        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], commit_=self.base, last_checked="2026-12-17"))
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], last_checked="2026-12-17"))
         commit(self.repo, "add docs")
         self.assertEqual(self.reasons(today=date(2026, 12, 15)), ["last_checked 2026-12-17 is in the future"] * 2)
         self.assertEqual(self.reasons(today=date(2026, 12, 16)), [])  # one day ahead is timezone slack

@@ -14,7 +14,7 @@ class SplitTests(unittest.TestCase):
             "  - 'charge # retry'\n"
             "related: [a.md, b.md]\n"
             "touches: []\n"
-            "checked_at_commit:\n"
+            "ticket:\n"
             "---\n"
             "# Body\n"
         )
@@ -22,7 +22,7 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(meta["aliases"], ["payment retries", "charge # retry"])
         self.assertEqual(meta["related"], ["a.md", "b.md"])
         self.assertEqual(meta["touches"], [])
-        self.assertIsNone(meta["checked_at_commit"])
+        self.assertIsNone(meta["ticket"])
         self.assertEqual(body, "# Body")
 
     def test_no_front_matter(self):

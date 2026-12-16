@@ -50,7 +50,7 @@ def main(argv=None) -> int:
         print(f"wrote {index_path.relative_to(repo)} with {sum(1 for d in docs if not d.error)} docs")
         return 0
 
-    findings = check(repo, docs, max_age_days=args.max_age)
+    findings = check(repo, docs, max_age_days=args.max_age, docs_dir=docs_dir)
     if args.json:
         print(json.dumps([{"doc": f"{args.docs}/{f.doc.as_posix()}", "reason": f.reason} for f in findings], indent=2))
     elif findings:

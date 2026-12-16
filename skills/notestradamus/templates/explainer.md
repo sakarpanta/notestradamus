@@ -7,7 +7,6 @@ touches: []
 related: []
 status: draft
 last_checked:
-checked_at_commit:
 ---
 
 # Title

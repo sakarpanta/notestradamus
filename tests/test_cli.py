@@ -11,8 +11,8 @@ class CliTests(unittest.TestCase):
     def setUp(self):
         self.tmp, self.repo = make_repo()
         write(self.repo, "src/retry.py", "x = 1\n")
-        base = commit(self.repo)
-        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], commit_=base))
+        commit(self.repo)
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
         commit(self.repo)
 
     def tearDown(self):

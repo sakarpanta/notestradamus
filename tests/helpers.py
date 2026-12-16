@@ -31,11 +31,11 @@ def commit(repo: Path, message: str = "change") -> str:
     return git(repo, "rev-parse", "--short", "HEAD")
 
 
-def doc(title="Retry flow", type_="explainer", touches=(), commit_="", status="current",
+def doc(title="Retry flow", type_="explainer", touches=(), status="current",
         aliases=("payment retries", "dunning"), last_checked="2026-12-01") -> str:
     lines = ["---", f"title: {title}", f"type: {type_}", f"summary: How {title.lower()} works.", "aliases:"]
     lines += [f"  - {a}" for a in aliases]
     lines.append("touches:" if touches else "touches: []")
     lines += [f"  - {t}" for t in touches]
-    lines += [f"status: {status}", f"last_checked: {last_checked}", f"checked_at_commit: {commit_}", "---", "", f"# {title}", ""]
+    lines += [f"status: {status}", f"last_checked: {last_checked}", "---", "", f"# {title}", ""]
     return "\n".join(lines)

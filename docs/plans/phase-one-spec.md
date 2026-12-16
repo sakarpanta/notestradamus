@@ -12,8 +12,7 @@ touches:
   - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-14
-checked_at_commit: c828e35
+last_checked: 2026-12-15
 ---
 
 # Notestradamus phase one spec
@@ -33,7 +32,7 @@ Not in phase one: semantic or vector search, the knowledge graph, and syncing do
 
 ## What's built
 
-Version 0.1.0 has the skill file, a template for each doc type, and the `notestradamus` command line tool (short name `nd`) with `index` and `check`. The templates carry each type's extra fields. The `find`, `new`, `update`, `archive` and `init` skill commands are next.
+Version 0.1.0 has the skill file, a template for each doc type, and the `notestradamus` command line tool (short name `nd`) with `index` and `check`. The templates carry each type's extra fields. The skill commands come next, in the order set out under "Build order".
 
 ## Folder layout
 
@@ -49,7 +48,7 @@ docs/
   decisions/        # decision records, numbered
   status/           # where a piece of work stands
   archive/          # finished plans, closed investigations, ended status docs
-  _templates/       # one template per doc type, copied from the skill by /nd init
+  _templates/       # one template per doc type, copied from the skill by /notestradamus:init
 ```
 
 - File names are specific and kebab-case, one topic per file: `checkout-payment-retry-flow.md`, never `notes.md` or `payments.md`.
@@ -91,7 +90,6 @@ related:                   # other docs, by path under docs/
   - decisions/0007-use-idempotency-keys.md
 status: current            # draft | current | outdated | archived
 last_checked: 2026-12-14
-checked_at_commit: a1b2c3d # commit the doc was last verified against
 ---
 ```
 
@@ -101,7 +99,7 @@ checked_at_commit: a1b2c3d # commit the doc was last verified against
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
 - Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway.
 - Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
-- The templates ship inside the skill, in `skills/notestradamus/templates/`, and `/nd init` copies them into `docs/_templates/`.
+- The templates ship inside the skill, in `skills/notestradamus/templates/`, and `/notestradamus:init` copies them into `docs/_templates/`.
 
 ## Index format
 
@@ -149,12 +147,16 @@ Rules:
 
 ## Staleness checks
 
-`notestradamus check` flags a doc for review when code it `touches` has changed since the commit it was last checked against.
+`notestradamus check` flags a doc for review when code it `touches` has changed since the doc itself last changed. The doc's own git history is its record of when it was last checked, so there's no commit to write down and nothing for a squash or rebase merge to orphan.
 
-1. Read each doc's `touches` and `checked_at_commit`.
-2. Run `git log <checked_at_commit>..HEAD -- <touches>` to see whether any touched path changed.
-3. Flag the doc if a touched path changed, a touched path no longer exists, or `checked_at_commit` is unknown.
-4. When an agent or person re-verifies the doc, update `last_checked`, `checked_at_commit` and, if needed, `status`. A doc can't record the commit that changes it, so `checked_at_commit` names the commit before the edit, and that edit must not also change any touched path.
+1. Find the last commit that changed the doc's file: `git log -1 --format=%H -- <doc>`.
+2. Run `git log <that commit>..HEAD -- <touches>` to see whether any touched path changed after it.
+3. Flag the doc if a touched path changed after it, or a touched path no longer exists. A doc with no commits yet, because it's new and uncommitted, isn't flagged for changes.
+4. When an agent or person re-verifies the doc, they edit it: at least `last_checked`, and the body or `status` if needed. Committing that edit is what marks the doc checked.
+
+- A doc edited in the same commit as its code, as a squash merge does, counts as checked against that code.
+- Any edit to a doc counts as a check, even a typo fix. The update workflow asks the agent to re-read the touched code before it edits the doc, which is what makes an edit a real check.
+- Older docs may still carry a `checked_at_commit` field. `check` ignores it, and the templates no longer have it.
 
 - Docs with no `touches`, such as most status docs, fall back to age: they're flagged once `last_checked` is older than `--max-age` days, 30 by default.
 - Docs with missing or broken front matter, or no title, type, summary or status, are flagged too. Archived and outdated docs are skipped.
@@ -165,27 +167,55 @@ Rules:
 
 ## Skill commands and workflows
 
-The skill offers seven commands, and it also runs on its own whenever an agent is about to write a doc or answer how some code works. `/nd check` and `/nd index` call the command line tool. The other command names are proposals.
+The plugin ships one skill that Claude starts on its own and one small skill per command that people type. It follows the layout of Matt Pocock's skills plugin: typed-only skills set `disable-model-invocation: true`, so Claude never starts them and their descriptions stay out of context, which keeps them from competing with the main skill.
 
-People can start the skill three ways:
+| Skill | How it starts | What it does |
+| --- | --- | --- |
+| `notestradamus` | On its own, from plain requests and before an agent searches code | Holds every workflow below. |
+| `/notestradamus:find <words>` | Typed only | Runs the find workflow. |
+| `/notestradamus:new <type> <topic>` | Typed only | Runs the writing workflow. |
+| `/notestradamus:update <doc>` | Typed only | Runs the update workflow. |
+| `/notestradamus:archive <doc>` | Typed only | Runs the archive workflow. |
+| `/notestradamus:init` | Typed only | Runs the adoption workflow below. |
+| `/notestradamus:check` and `index` | Not skills | The agent runs the bundled tool directly. |
 
-- By its full name, `/notestradamus:notestradamus`, which always works.
-- With `/nd` as a short form for the commands below. The full name keeps working alongside it.
-- With plain requests, such as "write up how the retry flow works" or "which docs are stale?". Claude matches these against the skill's description.
+- Each typed-only skill is a few lines: it loads the `notestradamus` skill and follows one named section of it, passing its arguments through. Workflows are written once, in the main skill, because plain requests only ever reach the main skill.
+- Plain requests, such as "write up how the retry flow works" or "which docs are stale?", start the main skill from its description. Its description lists the words people use for these docs, such as "write up", "document how X works", "postmortem", "RFC", "ADR" and "notes on". The description must stay under Claude Code's listing cap of 1,536 characters.
+- There's no `/nd` short form inside Claude Code: plugin skills are always prefixed with the plugin's name, so it would be `/notestradamus:nd` at best. `nd` stays the short name of the command line tool.
 
-The skill's description and the two lines in CLAUDE.md and AGENTS.md cover working docs about code. A team that wants Notestradamus for every document Claude writes in the repo can opt in: `/nd init` offers a wider line, "When asked to create or write any document, use the Notestradamus skill to write and file it." Without that line, other documents are written the usual way.
+The skill's description and the two lines in CLAUDE.md and AGENTS.md cover working docs about code. A team that wants Notestradamus for every document Claude writes in the repo can opt in: `/notestradamus:init` offers a wider line, "When asked to create or write any document, use the Notestradamus skill to write and file it." Without that line, other documents are written the usual way.
 
-| Command | What it does |
-| --- | --- |
-| `/nd init` | Sets up the folder, templates, index, glossary and the CLAUDE.md or AGENTS.md pointer, then offers to file existing loose docs. |
-| `/nd new <type> <topic>` | Writes a doc from that type's template, fills summary, aliases, touches and related, files it and updates the index. |
-| `/nd find <question>` | Searches the index and aliases, expanded through the glossary, then doc bodies, and returns the best few docs with why each matched. |
-| `/nd update <doc>` | Re-reads the touched code, revises the doc, refreshes aliases and the checked fields. |
-| `/nd check` | Lists docs that need review, `touches` paths that no longer exist, and docs missing front matter. |
-| `/nd archive <doc>` | Moves a finished plan, investigation or status doc to archive/ with its outcome and updates the index. |
-| `/nd index` | Rebuilds INDEX.md and checks GLOSSARY.md against current aliases. |
+### The bundled tool
 
-Adopting the skill in an existing repo (`/nd init`):
+The plugin already contains the whole repo, including the Python package, so the skills run that copy instead of asking anyone to install it.
+
+- The skill ships a launcher at `skills/notestradamus/scripts/nd`. It finds the package relative to its own path and runs `python3 -m notestradamus` with the current folder as the repo. The skill calls it by the skill's own base folder, which Claude Code gives it when the skill loads.
+- The package keeps running on Python 3.9, the version macOS ships, so the launcher works without installing a newer Python. CI tests 3.9 too.
+- Installing with `pip` stays possible, for CI and for people who want `nd` in their shell. It's no longer the main path in the README.
+- The skills no longer fall back to doing the tool's steps by hand: the tool is always there.
+
+### Finding docs
+
+`nd find <words>` returns the docs that best match a question, with the reason each matched. `--json` prints the same for agents and scripts, `--limit` sets how many to show (5 by default), and `--all` includes archived docs.
+
+1. Lower-case the query and split it into terms. Drop common question words, such as "how", "does", "the", "what", "where", "why", "is" and "a", so a question like "how does the retry flow work" searches for "retry", "flow" and "work".
+2. Expand through `docs/GLOSSARY.md`. A glossary line such as `- stale = outdated = out of date` is a group of entries. When an entry appears in the query as whole words, ignoring case, every other entry in the group joins the search as a glossary term. Entries of several words, like "out of date", match as a phrase.
+3. Score each doc. A term matches a field when the field contains it starting at a word boundary, ignoring case, so "retry" matches "retrying" and "out of date" matches as a phrase. Each matched term scores 4 in the title or an alias, 2 in the summary and 1 in the body, counted once per field. A glossary term scores half. A term that is both typed and reached through the glossary counts once, as typed.
+4. Sort by score, highest first, then by path. Drop docs that score nothing. Mark outdated docs, and leave archived docs out unless `--all` is given.
+
+Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`.
+
+When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, and lists what it added in its reply. It edits the front matter by hand until the tool can write front matter.
+
+### Build order
+
+- **Part A, now:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs.
+- **Part B, later:** a front matter editor, `nd new`, `nd archive` and `nd mark-checked`, which sets `last_checked` to today after an update and refuses when a touched path is missing or has uncommitted changes.
+- **Later still:** `/notestradamus:init` and the hooks in "Reliable triggering".
+
+Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself, setting `last_checked` to today whenever it re-verifies a doc.
+
+Adopting the skill in an existing repo (`/notestradamus:init`):
 
 1. Find markdown docs outside `docs/` that look like working notes, plans or explainers.
 2. Propose a type, a new file name and front matter for each, and show the list for approval.
@@ -223,8 +253,8 @@ To keep that path open, phase one keeps `touches` repo-relative and `related` as
 - [x] Root folder: `docs/`, `docs/dev/`, or a hidden folder like `.agent-docs/`? Many repos already use `docs/` for user-facing docs. Resolved: `docs/`, with `--docs` to point the tool elsewhere.
 - [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed, since staleness checks run in CI.
 - [ ] Are the five doc types right, or are runbooks, meeting notes or others missing?
-- [x] Should the skill be run by `/nd` commands, by plain requests, or both? Resolved: all of them. The full name always works, `/nd` is a short form, plain requests trigger the skill, and `/nd init` offers an opt-in line so every document request uses it.
-- [ ] Should `/nd init` also offer a pre-commit hook for `notestradamus check`? Is 30 days the right default for docs with no `touches`?
+- [x] Should the skill be run by `/nd` commands, by plain requests, or both? Resolved: both. Plain requests start the main skill, each command is a typed-only skill such as `/notestradamus:find`, and `/notestradamus:init` offers an opt-in line so every document request uses it.
+- [ ] Should `/notestradamus:init` also offer a pre-commit hook for `notestradamus check`? Is 30 days the right default for docs with no `touches`?
 - [ ] Should proposed aliases be added quietly, or shown for approval each time?
 - [x] Which other agents need to read these docs (Cursor, Copilot, Codex)? That decides whether the pointer goes in CLAUDE.md, AGENTS.md or both. Resolved: both.
 - [x] One skill installed per person across all repos, or a copy checked into each repo? Resolved: one install per person, as a Claude Code plugin.
