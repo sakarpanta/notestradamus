@@ -12,7 +12,7 @@ touches:
   - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-15
+last_checked: 2026-12-16
 ---
 
 # Notestradamus phase one spec
@@ -32,7 +32,7 @@ Not in phase one: semantic or vector search, the knowledge graph, and syncing do
 
 ## What's built
 
-Version 0.2.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills, and the bundled `notestradamus` tool (short name `nd`) with `index`, `check` and `find`. Part B comes next, as set out under "Build order".
+Version 0.2.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills including `/notestradamus:init`, private notes kept outside the repo, a marketplace file so the plugin installs with `/plugin install`, and the bundled `notestradamus` tool (short name `nd`) with `init`, `where`, `index`, `check` and `find`. Part B comes next, as set out under "Build order".
 
 ## Folder layout
 
@@ -48,14 +48,27 @@ docs/
   decisions/        # decision records, numbered
   status/           # where a piece of work stands
   archive/          # finished plans, closed investigations, ended status docs
-  _templates/       # one template per doc type, copied from the skill by /notestradamus:init
+  _templates/       # one template per doc type, copied in by `nd init`
 ```
+
+The folder is `docs/` at the repo root unless the person chose private notes (below). The rest of this spec says `docs/` for whichever folder is in use.
 
 - File names are specific and kebab-case, one topic per file: `checkout-payment-retry-flow.md`, never `notes.md` or `payments.md`.
 - Decision records are numbered so their order shows: `decisions/0007-use-idempotency-keys.md`.
 - Investigations start with the ticket key, or the date when there is none: `investigations/PAY-1423-duplicate-charges.md`.
 - Every markdown file under `docs/` counts as a doc and needs front matter, except `INDEX.md`, `GLOSSARY.md` and anything in a folder starting with `_`. Other tools must not drop their own files, such as generated plans, into `docs/` without front matter, or `check` flags them.
 - CLAUDE.md and AGENTS.md get two short lines. For reading: "Before searching code to learn how something works, read docs/INDEX.md and open any matching doc." For writing: "When you write a doc about this codebase, use the Notestradamus skill to write and file it."
+
+### Private notes
+
+One person can keep private notes on a repo they share with others, with nothing committed to it.
+
+- The notes live in a folder outside the repo, `~/notes/<repo-name>/` unless the person picks another path. Outside is safer than a hidden folder inside the repo, which `git clean -fdx` or deleting the clone would wipe, and which could collide with the repo's own `docs/`. The folder can be its own git repo for history or backup; staleness doesn't depend on it.
+- `nd init --private <folder>` sets up the folder and stores its path in the repo's own git settings, `git config notestradamus.docs <folder>`. That lives in `.git/config`, so it's never committed and applies to that clone only.
+- Every command finds the folder the same way: `--docs` first, then the `notestradamus.docs` git setting, then `docs/`. `nd where` prints the folder in use and where that choice came from, for when the person forgets.
+- The reading and writing lines go in `CLAUDE.local.md` at the repo root, which Claude Code loads on its own, and name the notes folder. `/notestradamus:init` adds `CLAUDE.local.md` to `.git/info/exclude`, the personal ignore list, so `.gitignore` stays untouched. Agents that read only AGENTS.md have no personal equivalent and won't see the lines.
+- Claude Code asks before reading or editing outside the repo, so `/notestradamus:init` offers to add the notes folder to `permissions.additionalDirectories` in the repo's `.claude/settings.local.json`, also listed in `.git/info/exclude`. It asks before changing that file.
+- A team folder other than `docs/`, set in a committed file, can come later. Until then anyone can point their own clone elsewhere with the git setting.
 
 ## Doc types
 
@@ -99,7 +112,7 @@ last_checked: 2026-12-14
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
 - Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway.
 - Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
-- The templates ship inside the skill, in `skills/notestradamus/templates/`, and `/notestradamus:init` copies them into `docs/_templates/`.
+- The templates ship inside the Python package, in `src/notestradamus/templates/`, so `nd init` can copy them into `docs/_templates/` from a `pip` install too. The skill writes docs from `docs/_templates/`, so a team or person can edit their own.
 
 ## Index format
 
@@ -151,7 +164,9 @@ Rules:
 
 1. Find the last commit that changed the doc's file: `git log -1 --format=%H -- <doc>`.
 2. Run `git log <that commit>..HEAD -- <touches>` to see whether any touched path changed after it.
-3. Flag the doc if a touched path changed after it, or a touched path no longer exists. A doc with no commits yet, because it's new and uncommitted, isn't flagged for changes. In a shallow clone, where that history is cut off, each doc with `touches` is flagged as having no history to check, rather than passing.
+3. Flag the doc if a touched path changed after it, or a touched path no longer exists. In a shallow clone, where that history is cut off, each doc with `touches` is flagged as having no history to check, rather than passing.
+
+A doc with no commit in the code repo, because it's private notes outside the repo or not committed yet, is checked against its `last_checked` date instead: any commit to a touched path after that day flags it. Commits from the day itself don't count, so a doc written today isn't flagged by today's work; the cost is that later changes on the same day are missed until the next check after it.
 4. When an agent or person re-verifies the doc, they edit it: at least `last_checked`, and the body or `status` if needed. Committing that edit is what marks the doc checked.
 
 - A doc edited in the same commit as its code, as a squash merge does, counts as checked against that code.
@@ -189,6 +204,8 @@ The skill's description and the two lines in CLAUDE.md and AGENTS.md cover worki
 
 The plugin already contains the whole repo, including the Python package, so the skills run that copy instead of asking anyone to install it.
 
+- The repo is its own marketplace: `.claude-plugin/marketplace.json` lists the one plugin, read from the repo root. `/plugin marketplace add sakarpanta/notestradamus`, or a local path, then `/plugin install notestradamus@notestradamus` installs it. `claude --plugin-dir <path>` loads a working copy for one session.
+
 - The skill ships a launcher at `skills/notestradamus/scripts/nd`. It finds the package relative to its own path, puts it ahead of any installed copy, and runs it with the current folder as the repo. The skill calls it by the skill's own base folder, which Claude Code gives it when the skill loads.
 - The package keeps running on Python 3.9, the version macOS ships, so the launcher works without installing a newer Python. CI tests 3.9 too.
 - Installing with `pip` stays possible, for CI and for people who want `nd` in their shell. It's no longer the main path in the README.
@@ -209,19 +226,23 @@ When a search misses and the right doc turns up later, the agent adds the missed
 
 ### Build order
 
-- **Part A, now:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs.
+- **Part A, now:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
 - **Part B, later:** a front matter editor, `nd new`, `nd archive` and `nd mark-checked`, which sets `last_checked` to today after an update and refuses when a touched path is missing or has uncommitted changes.
-- **Later still:** `/notestradamus:init` and the hooks in "Reliable triggering".
+- **Later still:** the hooks in "Reliable triggering".
 
 Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself, setting `last_checked` to today whenever it re-verifies a doc.
 
-Adopting the skill in an existing repo (`/notestradamus:init`):
+`nd init` sets up the docs folder: the folder itself, `INDEX.md`, a `GLOSSARY.md` with only its heading, and `_templates/` with one template per type. It never overwrites a file that's already there, reports what it created and what it kept, and is safe to run twice. Type folders appear when their first doc is written, since git doesn't keep empty folders.
 
-1. Find markdown docs outside `docs/` that look like working notes, plans or explainers.
-2. Propose a type, a new file name and front matter for each, and show the list for approval.
-3. Move the approved docs with `git mv` so their history is kept.
-4. Build the index and a first glossary from the docs' aliases.
-5. Add the reading and writing lines to CLAUDE.md and AGENTS.md, and offer the opt-in line that sends every document request through the skill.
+Adopting the skill in a repo (`/notestradamus:init`):
+
+1. Ask whether the docs are shared in the repo or private notes. For private notes, suggest `~/notes/<repo-name>/` and take any other path.
+2. Run `nd init`, or `nd init --private <folder>`.
+3. Find markdown docs outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track: moving committed notes out of a shared repo would delete them for everyone else.
+4. Propose a type, a new file name and front matter for each, and show the list for approval.
+5. Move the approved docs, with `git mv` when they stay in the repo so their history is kept.
+6. Build the index and a first glossary from the docs' aliases.
+7. Add the reading and writing lines: to CLAUDE.md and AGENTS.md for shared docs, asking which to create when neither exists, or to `CLAUDE.local.md` for private notes, with the private steps above. Offer the opt-in line that sends every document request through the skill.
 
 ## Reliable triggering
 
@@ -251,7 +272,7 @@ To keep that path open, phase one keeps `touches` repo-relative and `related` as
 ## Open questions
 
 - [x] Root folder: `docs/`, `docs/dev/`, or a hidden folder like `.agent-docs/`? Many repos already use `docs/` for user-facing docs. Resolved: `docs/`, with `--docs` to point the tool elsewhere.
-- [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed, since staleness checks run in CI.
+- [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed by default, since staleness checks run in CI, with private notes outside the repo for one person.
 - [ ] Are the five doc types right, or are runbooks, meeting notes or others missing?
 - [x] Should the skill be run by `/nd` commands, by plain requests, or both? Resolved: both. Plain requests start the main skill, each command is a typed-only skill such as `/notestradamus:find`, and `/notestradamus:init` offers an opt-in line so every document request uses it.
 - [ ] Should `/notestradamus:init` also offer a pre-commit hook for `notestradamus check`? Is 30 days the right default for docs with no `touches`?
