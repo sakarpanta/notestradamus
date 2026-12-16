@@ -1,4 +1,4 @@
-"""Command line entry point: ``notestradamus index`` and ``notestradamus check``."""
+"""Command line entry point: ``notestradamus index``, ``check`` and ``find``."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__
 from .check import check
 from .docs import load
+from .find import describe, find, load_glossary
 from .index import render
 
 
@@ -24,7 +25,33 @@ def _args(argv):
     chk = sub.add_parser("check", help="list docs that may be stale or malformed")
     chk.add_argument("--max-age", type=int, default=30, help="days before a doc with no touches is flagged")
     chk.add_argument("--json", action="store_true", help="print findings as JSON")
+    fnd = sub.add_parser("find", help="list the docs that best match a question")
+    fnd.add_argument("words", nargs="+", help="the question or search words")
+    fnd.add_argument("--json", action="store_true", help="print results as JSON")
+    fnd.add_argument("--limit", type=int, default=5, help="how many docs to show (default: 5)")
+    fnd.add_argument("--all", action="store_true", help="include archived docs")
     return parser.parse_args(argv)
+
+
+def _find(args, docs, docs_dir) -> int:
+    query = " ".join(args.words)
+    results = find(docs, query, load_glossary(docs_dir / "GLOSSARY.md"), include_archived=args.all)[: args.limit]
+    if args.json:
+        print(json.dumps([{
+            "doc": f"{args.docs}/{r.doc.path.as_posix()}",
+            "title": r.doc.title,
+            "status": r.doc.meta.get("status"),
+            "score": r.score,
+            "matches": [{"term": h.term.text, "field": h.field, "via": h.term.via} for h in r.hits],
+        } for r in results], indent=2))
+    elif not results:
+        print(f"no docs match '{query}'", file=sys.stderr)
+    for r in [] if args.json else results:
+        status = r.doc.meta.get("status")
+        warning = " — outdated, don't rely on it" if status == "outdated" else ""
+        print(f"{args.docs}/{r.doc.path.as_posix()}: {r.doc.title} ({status}, score {r.score:g}){warning}")
+        print("  " + "; ".join(describe(h) for h in r.hits))
+    return 0 if results else 1
 
 
 def main(argv=None) -> int:
@@ -49,6 +76,9 @@ def main(argv=None) -> int:
         index_path.write_text(new, encoding="utf-8")
         print(f"wrote {index_path.relative_to(repo)} with {sum(1 for d in docs if not d.error)} docs")
         return 0
+
+    if args.command == "find":
+        return _find(args, docs, docs_dir)
 
     findings = check(repo, docs, max_age_days=args.max_age, docs_dir=docs_dir)
     if args.json:

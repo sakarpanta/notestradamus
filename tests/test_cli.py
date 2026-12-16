@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
@@ -38,6 +39,41 @@ class CliTests(unittest.TestCase):
         code, out = self.run_cli("check")
         self.assertEqual(code, 1)
         self.assertIn("docs/explainers/retry.md: touched code changed", out)
+
+    def test_find_prints_matches_and_reasons(self):
+        code, out = self.run_cli("find", "how", "does", "retry", "work")
+        self.assertEqual(code, 0)
+        self.assertIn("docs/explainers/retry.md: Retry flow (current, score", out)
+        self.assertIn('title "retry"', out)
+
+    def test_find_json_and_limit(self):
+        write(self.repo, "docs/explainers/retry-two.md", doc("Retry two"))
+        code, out = self.run_cli("find", "retry", "--json", "--limit", "1")
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]["matches"][0], {"term": "retry", "field": "title", "via": None})
+
+    def test_find_uses_the_glossary(self):
+        write(self.repo, "docs/GLOSSARY.md", "# Glossary\n\n- dunning = collections\n")
+        code, out = self.run_cli("find", "collections")
+        self.assertEqual(code, 0)
+        self.assertIn('alias "dunning", via glossary from "collections"', out)
+
+    def test_find_marks_outdated_and_hides_archived(self):
+        write(self.repo, "docs/explainers/old.md", doc("Old retry", status="outdated"))
+        write(self.repo, "docs/archive/older.md", doc("Older retry", "plan", status="archived"))
+        out = self.run_cli("find", "retry")[1]
+        self.assertIn("outdated, don't rely on it", out)
+        self.assertNotIn("older.md", out)
+        self.assertIn("older.md", self.run_cli("find", "retry", "--all")[1])
+
+    def test_find_no_match_exits_1(self):
+        code, out = self.run_cli("find", "zebra")
+        self.assertEqual(code, 1)
+        self.assertIn("no docs match 'zebra'", out)
+        code, out = self.run_cli("find", "zebra", "--json")
+        self.assertEqual((code, json.loads(out)), (1, []))
 
 
 if __name__ == "__main__":
