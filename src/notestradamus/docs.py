@@ -18,6 +18,7 @@ class Doc:
     path: Path  # relative to the docs folder
     meta: dict = field(default_factory=dict)
     error: str | None = None
+    body: str = ""
 
     @property
     def title(self) -> str:
@@ -49,12 +50,12 @@ def load(docs_dir: Path) -> list[Doc]:
         if any(part.startswith("_") for part in rel.parts[:-1]):
             continue
         try:
-            meta, _ = split(path.read_text(encoding="utf-8"))
+            meta, body = split(path.read_text(encoding="utf-8"))
         except FrontMatterError as exc:
             docs.append(Doc(rel, {}, f"bad front matter: {exc}"))
             continue
         if meta is None:
             docs.append(Doc(rel, {}, "no front matter"))
         else:
-            docs.append(Doc(rel, meta))
+            docs.append(Doc(rel, meta, body=body))
     return docs
