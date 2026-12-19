@@ -16,6 +16,11 @@ MEMBER = make("explainers/member.md", "Billing", ["membership"], "Charges.", "No
 
 
 class TermTests(unittest.TestCase):
+    def test_list_title_is_searched_as_text(self):
+        listed = make("explainers/retry.md", ["Retry flow"])
+        self.assertEqual(listed.title, "['Retry flow']")
+        self.assertEqual({r.doc.path for r in find([listed, RETRY], "retry", [])}, {listed.path, RETRY.path})
+
     def test_drops_question_words(self):
         self.assertEqual(terms("How does the retry flow work?", []), [Term("retry"), Term("flow"), Term("work")])
 

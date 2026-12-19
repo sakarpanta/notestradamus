@@ -15,6 +15,10 @@ class LocationTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_show_normalizes_a_path_that_leaves_the_repo(self):
+        self.assertEqual(show(self.repo / "../notes/x.md", self.repo), str(self.repo.parent / "notes" / "x.md"))
+        self.assertEqual(show(self.repo / "docs/../docs/x.md", self.repo), "docs/x.md")
+
     def test_default_is_docs(self):
         self.assertEqual(resolve(self.repo, None), Location(self.repo / "docs", "default"))
 

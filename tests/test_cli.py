@@ -58,6 +58,13 @@ class CliTests(unittest.TestCase):
         self.assertEqual(len(data), 1)
         self.assertEqual(data[0]["matches"][0], {"term": "retry", "field": "title", "via": None})
 
+    def test_find_rejects_a_limit_below_one(self):
+        for limit in ("0", "-1"):
+            with self.assertRaises(SystemExit) as raised, redirect_stderr(io.StringIO()) as err:
+                main(["--repo", str(self.repo), "find", "retry", "--limit", limit])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("at least 1", err.getvalue())
+
     def test_find_uses_the_glossary(self):
         write(self.repo, "docs/GLOSSARY.md", "# Glossary\n\n- dunning = collections\n")
         code, out = self.run_cli("find", "collections")

@@ -35,9 +35,20 @@ def _args(argv):
     fnd = sub.add_parser("find", help="list the docs that best match a question")
     fnd.add_argument("words", nargs="+", help="the question or search words")
     fnd.add_argument("--json", action="store_true", help="print results as JSON")
-    fnd.add_argument("--limit", type=int, default=5, help="how many docs to show (default: 5)")
+    fnd.add_argument("--limit", type=_positive, default=5, help="how many docs to show (default: 5)")
     fnd.add_argument("--all", action="store_true", help="include archived docs")
     return parser.parse_args(argv)
+
+
+
+def _positive(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"{number} is too small; it must be at least 1")
+    return number
 
 
 def _find(args, docs, docs_dir, repo) -> int:

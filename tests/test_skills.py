@@ -45,6 +45,7 @@ class SkillTests(unittest.TestCase):
         for text in ("_templates/", "nd where", "nd init"):
             self.assertIn(text, body)
         self.assertNotIn("base folder>/templates/", body)
+        self.assertIn("When only the template is missing, run `nd init`", body)
         self.assertNotIn("checked_at_commit", body)
 
     def test_setup_section_covers_private_notes(self):

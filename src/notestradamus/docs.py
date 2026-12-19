@@ -22,7 +22,7 @@ class Doc:
 
     @property
     def title(self) -> str:
-        return self.meta.get("title") or self.path.stem.replace("-", " ")
+        return str(self.meta.get("title") or self.path.stem.replace("-", " "))
 
     def list_field(self, name: str) -> list[str]:
         value = self.meta.get(name) or []

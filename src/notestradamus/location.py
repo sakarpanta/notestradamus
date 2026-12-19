@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,7 +40,8 @@ def resolve(repo: Path, flag: str | None) -> Location:
 
 def show(path: Path, repo: Path) -> str:
     """``path`` relative to the repo when it's inside it, else in full."""
+    path = Path(os.path.normpath(path))
     try:
-        return path.relative_to(repo).as_posix()
+        return path.relative_to(os.path.normpath(repo)).as_posix()
     except ValueError:
         return str(path)
