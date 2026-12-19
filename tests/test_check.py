@@ -58,6 +58,10 @@ class CheckTests(unittest.TestCase):
         write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], last_checked="2000-01-01"))
         self.assertEqual(self.reasons(), ["touched code changed in 1 commit(s) since last_checked 2000-01-01"])
 
+    def test_uncommitted_doc_on_the_last_possible_day_is_reported_not_crashed(self):
+        write(self.repo, "docs/explainers/retry.md", doc(touches=["src/retry.py"], last_checked="9999-12-31"))
+        self.assertEqual(self.reasons(), ["last_checked 9999-12-31 is in the future"])
+
     def test_doc_outside_repo_uses_last_checked(self):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)

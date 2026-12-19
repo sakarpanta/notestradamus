@@ -51,9 +51,15 @@ class SkillTests(unittest.TestCase):
     def test_setup_section_covers_private_notes(self):
         body = skill("notestradamus")[1]
         section = body.split("## Setting up a repo", 1)[1].split("\n## ", 1)[0]
-        for text in ("--private", "CLAUDE.local.md", ".git/info/exclude", "additionalDirectories",
-                     "git ls-files --others --exclude-standard"):
+        for text in ("--private", "CLAUDE.local.md", "git rev-parse --git-path info/exclude", "additionalDirectories",
+                     "git ls-files --others --exclude-standard", "git config --unset notestradamus.docs"):
             self.assertIn(text, section)
+        self.assertNotIn("`.git/info/exclude`", section)
+
+    def test_added_aliases_are_indexed(self):
+        body = skill("notestradamus")[1]
+        line = next(l for l in body.splitlines() if l.startswith("When a search missed"))
+        self.assertIn("run `nd index`", line)
 
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):

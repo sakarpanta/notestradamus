@@ -30,6 +30,8 @@ def _changed_since(repo: Path, commit: str, paths: list[str]) -> list[str]:
 def _changed_after(repo: Path, day: date, paths: list[str]) -> list[str]:
     """Commits to ``paths`` after ``day``; commits from the day itself don't count.
     The first-parent pass also catches a merge that brought in older commits."""
+    if day >= date.max:
+        return []
     since = f"{day + timedelta(days=1)}T00:00:00"
     commits: list[str] = []
     for extra in ([], ["--first-parent"]):

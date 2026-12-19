@@ -66,8 +66,9 @@ One person can keep private notes on a repo they share with others, with nothing
 - The notes live in a folder outside the repo, `~/notes/<repo-name>/` unless the person picks another path. Outside is safer than a hidden folder inside the repo, which `git clean -fdx` or deleting the clone would wipe, and which could collide with the repo's own `docs/`. The folder can be its own git repo for history or backup; staleness doesn't depend on it.
 - `nd init --private <folder>` sets up the folder and stores its path in the repo's own git settings, `git config notestradamus.docs <folder>`. That lives in `.git/config`, so it's never committed and applies to that clone only. It refuses a folder inside the repo, where the notes could end up committed, and saves the setting only once the folder is set up.
 - Every command finds the folder the same way: `--docs` first, then the `notestradamus.docs` git setting, then `docs/`. `nd where` prints the folder in use and where that choice came from, for when the person forgets.
-- The reading and writing lines go in `CLAUDE.local.md` at the repo root, which Claude Code loads on its own, and name the notes folder. `/notestradamus:init` adds `CLAUDE.local.md` to `.git/info/exclude`, the personal ignore list, so `.gitignore` stays untouched. Agents that read only AGENTS.md have no personal equivalent and won't see the lines.
-- Claude Code asks before reading or editing outside the repo, so `/notestradamus:init` offers to add the notes folder to `permissions.additionalDirectories` in the repo's `.claude/settings.local.json`, also listed in `.git/info/exclude`. It asks before changing that file.
+- The reading and writing lines go in `CLAUDE.local.md` at the repo root, which Claude Code loads on its own, and name the notes folder. `/notestradamus:init` adds `CLAUDE.local.md` to the personal ignore list, the file `git rev-parse --git-path info/exclude` names (`.git/info/exclude` in a plain clone; `.git` is a file in a worktree or submodule), so `.gitignore` stays untouched. Agents that read only AGENTS.md have no personal equivalent and won't see the lines.
+- Claude Code asks before reading or editing outside the repo, so `/notestradamus:init` offers to add the notes folder to `permissions.additionalDirectories` in the repo's `.claude/settings.local.json`, also listed in that ignore list. It asks before changing that file.
+- Choosing shared docs in a clone that has private notes set first removes the setting, `git config --unset notestradamus.docs`, after asking; the notes folder stays.
 - A team folder other than `docs/`, set in a committed file, can come later. Until then anyone can point their own clone elsewhere with the git setting.
 
 ## Doc types
@@ -222,7 +223,7 @@ The plugin already contains the whole repo, including the Python package, so the
 
 Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`.
 
-When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, and lists what it added in its reply. It edits the front matter by hand until the tool can write front matter.
+When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. It edits the front matter by hand until the tool can write front matter.
 
 ### Build order
 

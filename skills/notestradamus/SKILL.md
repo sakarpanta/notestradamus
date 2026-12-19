@@ -27,7 +27,7 @@ Run `nd find` with the question, or read `docs/INDEX.md`, and open the matching 
 2. Report each result's path, title and status, and the terms that matched.
 3. Open the best match when the question needs its content.
 
-When a search missed and the right doc turned up another way, add the missed search words to that doc's `aliases`, then list what you added in your reply.
+When a search missed and the right doc turned up another way, add the missed search words to that doc's `aliases`, run `nd index`, then list what you added in your reply.
 
 ## Writing a doc
 
@@ -58,12 +58,12 @@ When a plan ships or is dropped, an investigation is resolved, or status work en
 ## Setting up a repo
 
 1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, suggest `~/notes/<repo-name>/` and take any other path.
-2. Run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
+2. Run `nd where`. When it names `git config notestradamus.docs` and the person chose shared docs, ask before removing that setting with `git config --unset notestradamus.docs`; the notes folder itself stays. Then run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
 3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others --exclude-standard`): moving committed notes out of a shared repo deletes them for everyone else.
 4. Propose a type, a new file name and front matter for each, and show the list for approval.
 5. Move the approved files, with `git mv` when they stay in the repo so their history is kept.
 6. Run `nd index`, and start `docs/GLOSSARY.md` from the shared terms in the docs' aliases.
 7. Add the reading and writing lines, naming the docs folder as `nd where` prints it: "Before searching code to learn how something works, read <folder>/INDEX.md and open any matching doc." and "When you write a doc about this codebase, use the Notestradamus skill to write and file it."
    - Shared docs: add them to CLAUDE.md and AGENTS.md. When neither exists, ask which to create.
-   - Private notes: add them to `CLAUDE.local.md` at the repo root, and add `CLAUDE.local.md` to `.git/info/exclude` so it stays out of git without touching `.gitignore`. Then ask before adding the notes folder to `permissions.additionalDirectories` in `.claude/settings.local.json`, so reading and editing it doesn't prompt each time; list that file in `.git/info/exclude` too.
+   - Private notes: add them to `CLAUDE.local.md` at the repo root, and add `CLAUDE.local.md` to the personal ignore list, the file `git rev-parse --git-path info/exclude` prints (in a worktree or submodule `.git` is a file, not a folder), so it stays out of git without touching `.gitignore`. Then ask before adding the notes folder to `permissions.additionalDirectories` in `.claude/settings.local.json`, so reading and editing it doesn't prompt each time; list that file in the ignore list too.
 8. Offer the wider line, "When asked to create or write any document, use the Notestradamus skill to write and file it.", for every document request to go through the skill.
