@@ -233,7 +233,7 @@ When a search misses and the right doc turns up later, the agent adds the missed
 
 Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself, setting `last_checked` to today whenever it re-verifies a doc.
 
-`nd init` sets up the docs folder: the folder itself, `INDEX.md`, a `GLOSSARY.md` with only its heading, and `_templates/` with one template per type. It never overwrites a file that's already there, reports what it created and what it kept, and is safe to run twice. Type folders appear when their first doc is written, since git doesn't keep empty folders.
+`nd init` sets up the docs folder: the folder itself, an `INDEX.md` listing any docs already there, a `GLOSSARY.md` with only its heading, and `_templates/` with one template per type. It never overwrites a file that's already there, reports what it created and what it kept, and is safe to run twice. Type folders appear when their first doc is written, since git doesn't keep empty folders.
 
 Adopting the skill in a repo (`/notestradamus:init`):
 

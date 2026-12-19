@@ -3,11 +3,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from notestradamus.docs import load
 from notestradamus.index import render
 from notestradamus.location import KEY
 from notestradamus.scaffold import GLOSSARY_HEADING, scaffold, set_private
 
-from .helpers import git, make_repo, write
+from .helpers import doc, git, make_repo, write
 
 TYPES = ["decision.md", "explainer.md", "investigation.md", "plan.md", "status.md"]
 
@@ -37,6 +38,13 @@ class ScaffoldTests(unittest.TestCase):
         self.assertFalse(entries[self.docs / "GLOSSARY.md"])
         self.assertFalse(entries[self.docs / "_templates/plan.md"])
         self.assertFalse(any(created for _, created in scaffold(self.docs)))
+
+    def test_scaffold_indexes_docs_already_in_the_folder(self):
+        write(self.docs, "explainers/retry.md", doc())
+        scaffold(self.docs)
+        index = (self.docs / "INDEX.md").read_text(encoding="utf-8")
+        self.assertEqual(index, render(load(self.docs)))
+        self.assertIn("explainers/retry.md", index)
 
     def test_scaffold_makes_no_type_folders(self):
         scaffold(self.docs)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from .docs import load
 from .index import render
 from .location import KEY
 
@@ -13,9 +14,9 @@ GLOSSARY_HEADING = "# Glossary\n\nShared terms and their synonyms. A search for 
 
 
 def scaffold(docs_dir: Path) -> list[tuple[Path, bool]]:
-    """Create the folder, INDEX.md, GLOSSARY.md and _templates/, keeping any
-    file that's already there. Returns each file and whether it was created."""
-    files = {docs_dir / "INDEX.md": render([]), docs_dir / "GLOSSARY.md": GLOSSARY_HEADING}
+    """Create the folder, INDEX.md (listing any docs already there), GLOSSARY.md
+    and _templates/, keeping any file that's already there. Returns each file and whether it was created."""
+    files = {docs_dir / "INDEX.md": render(load(docs_dir)), docs_dir / "GLOSSARY.md": GLOSSARY_HEADING}
     for template in sorted(TEMPLATES.glob("*.md")):
         files[docs_dir / "_templates" / template.name] = template.read_text(encoding="utf-8")
     entries = []
