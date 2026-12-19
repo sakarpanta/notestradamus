@@ -1,0 +1,14 @@
+#!/usr/bin/env python3
+"""Run the Notestradamus tool bundled with this plugin, with no install.
+
+The plugin holds the whole repo, so the package sits at <repo>/src. That copy
+goes first on sys.path, ahead of any version installed with pip.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+
+from notestradamus.cli import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))

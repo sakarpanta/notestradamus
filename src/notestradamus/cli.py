@@ -1,4 +1,4 @@
-"""Command line entry point: ``notestradamus index`` and ``notestradamus check``."""
+"""Command line entry point: ``notestradamus init``, ``where``, ``index``, ``check`` and ``find``."""
 
 from __future__ import annotations
 
@@ -10,29 +10,101 @@ from pathlib import Path
 from . import __version__
 from .check import check
 from .docs import load
+from .find import describe, find, load_glossary
 from .index import render
+from .location import resolve, show, toplevel
+from .scaffold import private_folder, scaffold, set_private
 
 
 def _args(argv):
     parser = argparse.ArgumentParser(prog="notestradamus", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--repo", type=Path, default=Path("."), help="repo root (default: current folder)")
-    parser.add_argument("--docs", default="docs", help="docs folder, relative to the repo root")
+    parser.add_argument("--docs", default=None,
+                        help="docs folder, relative to the repo root (default: the notestradamus.docs git setting, else docs)")
     sub = parser.add_subparsers(dest="command", required=True)
+    ini = sub.add_parser("init", help="set up the docs folder: INDEX.md, GLOSSARY.md and _templates/")
+    ini.add_argument("--private", metavar="FOLDER",
+                     help="keep private notes in FOLDER, outside the repo, saved in this clone's git settings")
+    sub.add_parser("where", help="print the docs folder in use and where that choice came from")
     idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
     chk = sub.add_parser("check", help="list docs that may be stale or malformed")
     chk.add_argument("--max-age", type=int, default=30, help="days before a doc with no touches is flagged")
     chk.add_argument("--json", action="store_true", help="print findings as JSON")
+    fnd = sub.add_parser("find", help="list the docs that best match a question")
+    fnd.add_argument("words", nargs="+", help="the question or search words")
+    fnd.add_argument("--json", action="store_true", help="print results as JSON")
+    fnd.add_argument("--limit", type=_positive, default=5, help="how many docs to show (default: 5)")
+    fnd.add_argument("--all", action="store_true", help="include archived docs")
     return parser.parse_args(argv)
+
+
+
+def _positive(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"{number} is too small; it must be at least 1")
+    return number
+
+
+def _find(args, docs, docs_dir, repo) -> int:
+    query = " ".join(args.words)
+    results = find(docs, query, load_glossary(docs_dir / "GLOSSARY.md"), include_archived=args.all)[: args.limit]
+    if args.json:
+        print(json.dumps([{
+            "doc": show(docs_dir / r.doc.path, repo),
+            "title": r.doc.title,
+            "status": r.doc.meta.get("status"),
+            "score": r.score,
+            "matches": [{"term": h.term.text, "field": h.field, "via": h.term.via} for h in r.hits],
+        } for r in results], indent=2))
+    elif not results:
+        print(f"no docs match '{query}'", file=sys.stderr)
+    for r in [] if args.json else results:
+        status = r.doc.meta.get("status")
+        warning = " — outdated, don't rely on it" if status == "outdated" else ""
+        print(f"{show(docs_dir / r.doc.path, repo)}: {r.doc.title} ({status}, score {r.score:g}){warning}")
+        print("  " + "; ".join(describe(h) for h in r.hits))
+    return 0 if results else 1
+
+
+def _init(args, repo) -> int:
+    if args.private and args.docs:
+        print("use --docs or --private, not both", file=sys.stderr)
+        return 2
+    try:
+        if args.private:
+            folder = private_folder(repo, args.private)
+            entries = scaffold(folder)
+            set_private(repo, str(folder))  # saved only once the folder is set up
+        else:
+            entries = scaffold(resolve(repo, args.docs).path)
+    except (ValueError, OSError) as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    for path, created in entries:
+        print(f"{'created' if created else 'kept'} {show(path, repo)}")
+    return 0
 
 
 def main(argv=None) -> int:
     args = _args(argv)
-    repo = args.repo.resolve()
-    docs_dir = repo / args.docs
+    repo = toplevel(args.repo.resolve())
+    if args.command == "init":
+        return _init(args, repo)
+    location = resolve(repo, args.docs)
+    docs_dir = location.path
+    origin = "default" if location.source == "default" else f"from {location.source}"
+    if args.command == "where":
+        missing = "" if docs_dir.is_dir() else " — missing: run nd init"
+        print(f"{show(docs_dir, repo)} ({origin}){missing}")
+        return 0 if docs_dir.is_dir() else 1
     if not docs_dir.is_dir():
-        print(f"no docs folder at {docs_dir}", file=sys.stderr)
+        print(f"no docs folder at {show(docs_dir, repo)} ({origin}); run nd init", file=sys.stderr)
         return 2
     docs = load(docs_dir)
 
@@ -47,15 +119,18 @@ def main(argv=None) -> int:
             print("INDEX.md is up to date")
             return 0
         index_path.write_text(new, encoding="utf-8")
-        print(f"wrote {index_path.relative_to(repo)} with {sum(1 for d in docs if not d.error)} docs")
+        print(f"wrote {show(index_path, repo)} with {sum(1 for d in docs if not d.error)} docs")
         return 0
 
-    findings = check(repo, docs, max_age_days=args.max_age)
+    if args.command == "find":
+        return _find(args, docs, docs_dir, repo)
+
+    findings = check(repo, docs, max_age_days=args.max_age, docs_dir=docs_dir)
     if args.json:
-        print(json.dumps([{"doc": f"{args.docs}/{f.doc.as_posix()}", "reason": f.reason} for f in findings], indent=2))
+        print(json.dumps([{"doc": show(docs_dir / f.doc, repo), "reason": f.reason} for f in findings], indent=2))
     elif findings:
         for f in findings:
-            print(f"{args.docs}/{f.doc.as_posix()}: {f.reason}")
+            print(f"{show(docs_dir / f.doc, repo)}: {f.reason}")
     else:
         print(f"all {len(docs)} docs look current")
     return 1 if findings else 0

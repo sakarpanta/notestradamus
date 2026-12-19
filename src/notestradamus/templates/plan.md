@@ -1,6 +1,6 @@
 ---
 title:
-type: status
+type: plan
 summary:
 aliases: []
 touches: []
@@ -8,15 +8,14 @@ related: []
 outcome:
 status: draft
 last_checked:
-checked_at_commit:
 ---
 
 # Title
 
-## Where it stands
+## Goal
 
-## Done
+## Approach
 
-## Next
+## Steps
 
-## Blocked on
+## Risks and open questions
