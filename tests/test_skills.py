@@ -60,6 +60,8 @@ class SkillTests(unittest.TestCase):
         body = skill("notestradamus")[1]
         line = next(l for l in body.splitlines() if l.startswith("When a search missed"))
         self.assertIn("run `nd index`", line)
+        self.assertIn("When `nd check` flags that doc", line)
+        self.assertIn('"Updating a doc"', line)
 
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):

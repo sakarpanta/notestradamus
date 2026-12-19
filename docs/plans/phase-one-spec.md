@@ -223,7 +223,7 @@ The plugin already contains the whole repo, including the Python package, so the
 
 Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`.
 
-When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. It edits the front matter by hand until the tool can write front matter.
+When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. When `nd check` flags that doc, the agent updates it first, since committing the alias edit marks the doc as checked. It edits the front matter by hand until the tool can write front matter.
 
 ### Build order
 

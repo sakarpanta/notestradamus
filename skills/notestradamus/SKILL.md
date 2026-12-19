@@ -27,7 +27,7 @@ Run `nd find` with the question, or read `docs/INDEX.md`, and open the matching 
 2. Report each result's path, title and status, and the terms that matched.
 3. Open the best match when the question needs its content.
 
-When a search missed and the right doc turned up another way, add the missed search words to that doc's `aliases`, run `nd index`, then list what you added in your reply.
+When a search missed and the right doc turned up another way, add the missed search words to that doc's `aliases`, run `nd index`, then list what you added in your reply. When `nd check` flags that doc, follow "Updating a doc" first: committing the alias edit marks the doc as checked.
 
 ## Writing a doc
 
