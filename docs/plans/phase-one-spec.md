@@ -12,7 +12,7 @@ touches:
   - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-16
+last_checked: 2026-12-19
 ---
 
 # Notestradamus phase one spec
@@ -112,7 +112,7 @@ last_checked: 2026-12-14
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
 - Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway.
 - Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
-- The templates ship inside the Python package, in `src/notestradamus/templates/`, so `nd init` can copy them into `docs/_templates/` from a `pip` install too. The skill writes docs from `docs/_templates/`, so a team or person can edit their own.
+- The templates ship inside the Python package, in `src/notestradamus/templates/`, so `nd init` can copy them into `docs/_templates/` from a `pip` install too. The skill writes docs from `docs/_templates/`, so a team or person can edit their own. When a template is missing, as in a folder set up before `nd init` existed, the skill runs `nd init`, which adds it and keeps every existing file.
 
 ## Index format
 
@@ -213,7 +213,7 @@ The plugin already contains the whole repo, including the Python package, so the
 
 ### Finding docs
 
-`nd find <words>` returns the docs that best match a question, with the reason each matched. `--json` prints the same for agents and scripts, `--limit` sets how many to show (5 by default), and `--all` includes archived docs.
+`nd find <words>` returns the docs that best match a question, with the reason each matched. `--json` prints the same for agents and scripts, `--limit` sets how many to show, at least 1 (5 by default), and `--all` includes archived docs.
 
 1. Lower-case the query and split it into terms at spaces, commas, slashes and hyphens, trimming punctuation from each end, so code names like `c++` and `retry.py` stay whole. Drop common question words, such as "how", "does", "the", "what", "where", "why", "is" and "a", so a question like "how does the retry flow work" searches for "retry", "flow" and "work".
 2. Expand through `docs/GLOSSARY.md`. A glossary line such as `- stale = outdated = out of date` is a group of entries. When an entry appears in the query as whole words, ignoring case, every other entry in the group joins the search as a glossary term. Entries of several words, like "out of date", match as a phrase.
