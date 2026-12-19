@@ -55,6 +55,7 @@ class SkillTests(unittest.TestCase):
                      "git ls-files --others --exclude-standard", "git config --unset notestradamus.docs"):
             self.assertIn(text, section)
         self.assertNotIn("`.git/info/exclude`", section)
+        self.assertIn("git ls-files --error-unmatch", section)
 
     def test_added_aliases_are_indexed(self):
         body = skill("notestradamus")[1]
