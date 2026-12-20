@@ -82,7 +82,7 @@ def _unescape(value: str) -> str:
     return "".join(out)
 
 
-def _scalar(value: str):
+def _scalar(value: str, key: str):
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
         return _unescape(value[1:-1]) if value[0] == '"' else value[1:-1].replace("''", "'")
@@ -90,7 +90,12 @@ def _scalar(value: str):
         return None
     if value.startswith("[") and value.endswith("]"):
         inner = value[1:-1].strip()
-        return [_scalar(part) for part in _split_list(inner)] if inner else []
+        return [_scalar(part, key) for part in _split_list(inner)] if inner else []
+    if ": " in value or value.endswith(":"):
+        raise FrontMatterError(
+            f"'{key}' has \": \" or a final \":\" in an unquoted value, which YAML reads as a nested key;"
+            " wrap the value in double quotes"
+        )
     return value
 
 
@@ -109,7 +114,7 @@ def parse(lines: list[str]) -> dict:
                 item = _strip_comment(stripped[2:])
                 if _MULTILINE.match(item):
                     raise FrontMatterError(f"'{current_list_key}' uses a multi-line value; keep it on one line")
-                data[current_list_key].append(_scalar(item))
+                data[current_list_key].append(_scalar(item, current_list_key))
                 continue
             if ":" not in line:
                 raise FrontMatterError("expected 'key: value'")
@@ -118,14 +123,14 @@ def parse(lines: list[str]) -> dict:
             rest = _strip_comment(rest)
             if _MULTILINE.match(rest):
                 raise FrontMatterError(f"'{key}' uses a multi-line value; keep it on one line")
+            if rest == "":
+                data[key] = []
+                current_list_key = key
+            else:
+                data[key] = _scalar(rest, key)
+                current_list_key = None
         except FrontMatterError as exc:
             raise FrontMatterError(f"line {number}: {exc}") from None
-        if rest == "":
-            data[key] = []
-            current_list_key = key
-        else:
-            data[key] = _scalar(rest)
-            current_list_key = None
     # A key with nothing after it and no list items is empty, not a list.
     return {k: (None if v == [] and k not in _LIST_KEYS else v) for k, v in data.items()}
 

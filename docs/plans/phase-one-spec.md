@@ -12,7 +12,7 @@ touches:
   - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-19
+last_checked: 2026-12-20
 ---
 
 # Notestradamus phase one spec
@@ -111,7 +111,7 @@ last_checked: 2026-12-14
 - `touches` holds repo-relative paths, with folders ending in `/`. It drives the staleness check.
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
-- Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway.
+- Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway. A value that contains `: ` or ends with `:` goes in double quotes; unquoted, it's rejected, as standard YAML rejects it, so editors and GitHub can read every doc's front matter.
 - Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
 - The templates ship inside the Python package, in `src/notestradamus/templates/`, so `nd init` can copy them into `docs/_templates/` from a `pip` install too. The skill writes docs from `docs/_templates/`, so a team or person can edit their own. When a template is missing, as in a folder set up before `nd init` existed, the skill runs `nd init`, which adds it and keeps every existing file.
 

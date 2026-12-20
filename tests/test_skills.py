@@ -46,6 +46,8 @@ class SkillTests(unittest.TestCase):
             self.assertIn(text, body)
         self.assertNotIn("base folder>/templates/", body)
         self.assertIn("When only the template is missing, run `nd init`", body)
+        fill = next(l for l in body.splitlines() if l.startswith("4. Fill the front matter"))
+        self.assertIn("double quotes", fill)
         self.assertNotIn("checked_at_commit", body)
 
     def test_setup_section_covers_private_notes(self):

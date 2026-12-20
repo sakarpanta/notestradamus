@@ -54,6 +54,25 @@ class SplitTests(unittest.TestCase):
             ):
                 split(f"---\nsummary: {marker}\n  text\n---\n")
 
+    def test_colon_space_in_plain_value_raises_like_yaml(self):
+        cases = {
+            "summary: The money path (terms -> payment): retainer vs hourly": "line 2: 'summary'",
+            "summary: ends with a colon:": "line 2: 'summary'",
+            "aliases: [billing, a: b]": "line 2: 'aliases'",
+            "aliases:\n  - a: b": "line 3: 'aliases'",
+        }
+        for front, where in cases.items():
+            with self.subTest(front=front), self.assertRaisesRegex(
+                FrontMatterError, where + r".*\": \".*double quotes"
+            ):
+                split(f"---\n{front}\n---\n")
+
+    def test_quoted_value_may_hold_colon_space(self):
+        meta, _ = split('---\nsummary: "The path (terms -> payment): retainer"\nurl: https://x.test/a\ntime: 12:30\n---\n')
+        self.assertEqual(meta["summary"], "The path (terms -> payment): retainer")
+        self.assertEqual(meta["url"], "https://x.test/a")
+        self.assertEqual(meta["time"], "12:30")
+
     def test_unterminated_quote_raises(self):
         for line in ('aliases: ["retry, backoff, dunning]', 'title: "Fix the thing # wip', 'title: "C:\\temp\\" # note'):
             with self.subTest(line=line), self.assertRaisesRegex(FrontMatterError, "line 2: unterminated quote"):
