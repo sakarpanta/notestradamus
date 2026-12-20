@@ -59,6 +59,14 @@ class SkillTests(unittest.TestCase):
         self.assertNotIn("`.git/info/exclude`", section)
         self.assertIn("git ls-files --error-unmatch", section)
 
+    def test_setup_asks_where_private_notes_go(self):
+        section = skill("notestradamus")[1].split("## Setting up a repo", 1)[1]
+        step = next(l for l in section.splitlines() if l.startswith("1. "))
+        for text in ("ask where", "`~/notes/<repo-name>/`", "wait for the answer"):
+            self.assertIn(text, step)
+        init = skill("init")[1]
+        self.assertIn("step 1", init)
+
     def test_added_aliases_are_indexed(self):
         body = skill("notestradamus")[1]
         line = next(l for l in body.splitlines() if l.startswith("When a search missed"))

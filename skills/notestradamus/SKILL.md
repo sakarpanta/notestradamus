@@ -57,7 +57,7 @@ When a plan ships or is dropped, an investigation is resolved, or status work en
 
 ## Setting up a repo
 
-1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, suggest `~/notes/<repo-name>/` and take any other path.
+1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, also ask where the folder should go, offering `~/notes/<repo-name>/` as the default, and wait for the answer before step 2. A folder given with the request is that answer.
 2. Run `nd where`. When it names `git config notestradamus.docs` and the person chose shared docs, ask before removing that setting with `git config --unset notestradamus.docs`; the notes folder itself stays. Then run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
 3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others --exclude-standard`): moving committed notes out of a shared repo deletes them for everyone else.
 4. Propose a type, a new file name and front matter for each, and show the list for approval.
