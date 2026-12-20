@@ -238,7 +238,7 @@ Until Part B lands, the new, update and archive workflows are written instructio
 
 Adopting the skill in a repo (`/notestradamus:init`):
 
-1. Ask whether the docs are shared in the repo or private notes. For private notes, suggest `~/notes/<repo-name>/` and take any other path.
+1. Ask whether the docs are shared in the repo or private notes. For private notes, ask where the folder should go, offering `~/notes/<repo-name>/`, and wait for the answer.
 2. Run `nd init`, or `nd init --private <folder>`.
 3. Find markdown docs outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track: moving committed notes out of a shared repo would delete them for everyone else.
 4. Propose a type, a new file name and front matter for each, and show the list for approval.
