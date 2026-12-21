@@ -1,11 +1,15 @@
+import io
+import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 from notestradamus import hooks
-from notestradamus.hooks import CAP, docs_folder, index_context, post_write
+from notestradamus.cli import main
+from notestradamus.hooks import CAP, EVENTS, docs_folder, index_context, post_write, run
 from notestradamus.scaffold import scaffold
 
 from .helpers import doc, git, make_repo, write
@@ -169,6 +173,51 @@ class PostWriteTests(HookCase):
                         {"cwd": str(self.repo), "tool_input": {"file_path": 5}},
                         {"cwd": str(self.repo), "tool_input": {"file_path": "notes.md"}}):
             self.assertIsNone(post_write(payload))
+
+class RunTests(HookCase):
+    def test_reply_is_wrapped_for_each_event(self):
+        self.set_up_docs("retry-flow")
+        payload = json.dumps(self.session())
+        for event, name in (("session-start", "SessionStart"), ("subagent-start", "SubagentStart")):
+            self.assertEqual(json.loads(run(event, io.StringIO(payload))), {"hookSpecificOutput": {
+                "hookEventName": name, "additionalContext": index_context(self.session())}})
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
+        wrote = json.dumps({"cwd": str(self.repo), "tool_input": {"file_path": str(path)}})
+        reply = json.loads(run("post-write", io.StringIO(wrote)))["hookSpecificOutput"]
+        self.assertEqual(reply["hookEventName"], "PostToolUse")
+        self.assertIn("isn't a valid doc yet", reply["additionalContext"])
+
+    def test_nothing_to_say_is_an_empty_string(self):
+        self.assertEqual(run("session-start", io.StringIO(json.dumps(self.session()))), "")
+
+    def test_bad_input_is_an_empty_string(self):
+        self.set_up_docs("retry-flow")
+        for text in ("", "not json", "[]", "null", '{"cwd": 5}', '{"tool_input": "x"}',
+                     '{"cwd": "/no/such/folder", "tool_input": {"file_path": "/no/such/folder/a.md"}}'):
+            for event in (*EVENTS, "bogus", ""):
+                self.assertEqual(run(event, io.StringIO(text)), "", (event, text))
+
+    def test_a_crash_inside_a_hook_is_an_empty_string(self):
+        def boom(payload):
+            raise RuntimeError("boom")
+        with mock.patch.dict(hooks.EVENTS, {"session-start": ("SessionStart", boom)}):
+            self.assertEqual(run("session-start", io.StringIO(json.dumps(self.session()))), "")
+
+    def cli(self, *args, stdin=""):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch("sys.stdin", io.StringIO(stdin)), redirect_stdout(out), redirect_stderr(err):
+            code = main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_cli_prints_the_reply_and_exits_0(self):
+        self.set_up_docs("retry-flow")
+        code, out, err = self.cli("hook", "session-start", stdin=json.dumps(self.session()))
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("this repo's docs index", json.loads(out)["hookSpecificOutput"]["additionalContext"])
+
+    def test_cli_is_quiet_and_exits_0_whatever_it_is_given(self):
+        for args in (("hook",), ("hook", "bogus"), ("hook", "post-write", "extra"), ("hook", "session-start")):
+            self.assertEqual(self.cli(*args, stdin="not json"), (0, "", ""), args)
 
 if __name__ == "__main__":
     unittest.main()

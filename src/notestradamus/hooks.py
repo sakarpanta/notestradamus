@@ -4,6 +4,7 @@ and returns the text for the agent, or None to say nothing."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from .docs import TYPES, STATUSES, is_doc, load
@@ -86,3 +87,27 @@ def post_write(payload: dict) -> str | None:
             f"Every doc in {folder} needs title, type ({_or(TYPES)}), summary and status ({_or(STATUSES)}); "
             f"{folder}/_templates/ has a template for each type.")
     return "\n".join(lines) or None
+
+
+EVENTS = {
+    "post-write": ("PostToolUse", post_write),
+    "session-start": ("SessionStart", index_context),
+    "subagent-start": ("SubagentStart", index_context),
+}
+
+
+def run(event: str, stream) -> str:
+    """Read a hook's JSON payload from ``stream`` and return Claude Code's JSON
+    reply as one line, or "" when there's nothing to say. Never raises: a hook
+    that fails would put an error on every write in every repo."""
+    try:
+        name, handler = EVENTS[event]
+        payload = json.loads(stream.read())
+        if not isinstance(payload, dict):
+            return ""
+        text = handler(payload)
+        if not text:
+            return ""
+        return json.dumps({"hookSpecificOutput": {"hookEventName": name, "additionalContext": text}})
+    except Exception:
+        return ""

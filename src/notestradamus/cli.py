@@ -12,6 +12,7 @@ from .changed import changed_since, line
 from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
+from .hooks import run
 from .index import render
 from .location import resolve, show, toplevel
 from .scaffold import private_folder, scaffold, set_private
@@ -96,6 +97,12 @@ def _init(args, repo) -> int:
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["hook"]:  # run by Claude Code's hooks: always exit 0, print only the reply
+        reply = run(argv[1] if len(argv) > 1 else "", sys.stdin)
+        if reply:
+            print(reply)
+        return 0
     args = _args(argv)
     repo = toplevel(args.repo.resolve())
     if args.command == "init":
