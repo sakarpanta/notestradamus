@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "notestradamus"
 version = "0.2.0"
-description = "Keep a codebase's working docs findable by any name, and know when they go stale."
+description = "Keep a codebase's working docs findable by any name, and see when the code they describe has changed."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.9"

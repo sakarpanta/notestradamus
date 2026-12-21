@@ -2,13 +2,13 @@
 
 Notestradamus is a Claude skill that organizes the docs you and your AI agents write while working in a codebase: flow explainers, bug triage notes, feature plans, decisions and status notes. It files them in one predictable place and gives each one aliases, so an agent finds the right doc even when it searches with different words.
 
-It also knows which docs are going stale before you do: each doc lists the code it describes, and Notestradamus flags it when that code changes.
+Each doc also lists the code it describes, so Notestradamus can tell you when that code has changed since the doc was written. It can't tell you whether the doc is still right; that takes a read of the code.
 
 [![CI](https://github.com/sakarpanta/notestradamus/actions/workflows/ci.yml/badge.svg)](https://github.com/sakarpanta/notestradamus/actions/workflows/ci.yml)
 
 ## Status
 
-Early. The skill, its command skills, the templates and a zero-dependency tool for set-up, the index, search and staleness checks work today. The phase one spec is in [docs/plans/phase-one-spec.md](docs/plans/phase-one-spec.md).
+Early. The skill, its command skills, the templates and a zero-dependency tool for set-up, the index, search and doc checks work today. The phase one spec is in [docs/plans/phase-one-spec.md](docs/plans/phase-one-spec.md).
 
 ## Install
 
@@ -25,7 +25,7 @@ Then run `/notestradamus:init` in a repo to set it up.
 
 ## Skill commands
 
-Plain requests, such as "write up how the retry flow works" or "which docs are stale?", start the main `notestradamus` skill on its own. These commands are for typing:
+Plain requests, such as "write up how the retry flow works" or "is there a doc on billing?", start the main `notestradamus` skill on its own. These commands are for typing:
 
 | Command | What it does |
 | --- | --- |
@@ -61,7 +61,7 @@ A doc is flagged when:
 - it has no `touches` and its `last_checked` date is older than `--max-age` days (30 by default),
 - its front matter is missing or lacks a title, type, summary or status.
 
-Editing a doc and committing the edit marks it checked. Archived and outdated docs are skipped.
+A flag for changed code means the code changed, not that the doc is wrong: it's a prompt to re-read the doc against the code. Editing a doc and committing the edit clears it. Archived and outdated docs are skipped.
 
 ## Private notes
 
@@ -83,7 +83,7 @@ PYTHONPATH=src python -m unittest discover -s tests -t .
 
 ## Roadmap
 
-- Phase one: folder layout, front matter, index, aliases, glossary and staleness checks.
+- Phase one: folder layout, front matter, index, aliases, glossary, search and doc checks.
 - Phase two: a knowledge graph built from each doc's `touches` and `related` fields.
 
 ## License
