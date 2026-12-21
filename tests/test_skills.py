@@ -67,11 +67,33 @@ class SkillTests(unittest.TestCase):
         init = skill("init")[1]
         self.assertIn("step 1", init)
 
+    def test_no_template_or_doc_carries_last_checked(self):
+        files = [*(ROOT / "src" / "notestradamus" / "templates").glob("*.md"), *(ROOT / "docs").rglob("*.md")]
+        self.assertGreater(len(files), 10)
+        for path in files:
+            front = path.read_text(encoding="utf-8").split("\n---", 1)[0]
+            self.assertNotIn("last_checked", front, path)
+
+    def test_skill_has_no_staleness_workflow(self):
+        meta, body = skill("notestradamus")
+        for text in (meta["description"], body):
+            self.assertNotIn("stale", text.lower())
+            self.assertNotIn("last_checked", text)
+        self.assertLess(len(meta["description"]), 1536)
+        self.assertIn("\n## Checking docs\n", body)
+        self.assertNotIn("## Checking for stale docs", body)
+
+    def test_skill_says_what_to_do_with_the_changed_code_line(self):
+        body = skill("notestradamus")[1]
+        section = body.split("## Before searching code", 1)[1].split("\n## ", 1)[0]
+        for text in ("touched files", "read that code before relying on the doc", '"Updating a doc"'):
+            self.assertIn(text, section)
+
     def test_added_aliases_are_indexed(self):
         body = skill("notestradamus")[1]
         line = next(l for l in body.splitlines() if l.startswith("When a search missed"))
         self.assertIn("run `nd index`", line)
-        self.assertIn("When `nd check` flags that doc", line)
+        self.assertIn("When `nd find` showed commits to that doc's touched files", line)
         self.assertIn('"Updating a doc"', line)
 
     def test_pointer_files_have_reading_and_writing_lines(self):

@@ -1,11 +1,11 @@
 ---
 name: notestradamus
-description: "Use when writing, filing, finding or updating working docs in a codebase: how-it-works explainers, bug investigations and postmortems, feature plans and RFCs, decision records (ADRs), and status notes. Also use before searching code to learn how something works, and when someone asks to write up or document how X works, take notes on the code, triage a bug, record a decision, or find which docs are stale. Files docs under docs/ with front matter and aliases, keeps docs/INDEX.md current, finds docs by any name through aliases and a glossary, and flags docs whose code changed."
+description: "Use when writing, filing, finding or updating working docs in a codebase: how-it-works explainers, bug investigations and postmortems, feature plans and RFCs, decision records (ADRs), and status notes. Also use before searching code to learn how something works, and when someone asks to write up or document how X works, take notes on the code, triage a bug, or record a decision. Files docs under docs/ with front matter and aliases, keeps docs/INDEX.md current, finds docs by any name through aliases and a glossary, and shows when a doc's code has changed since the doc was written."
 ---
 
 # Notestradamus
 
-Keeps a codebase's working docs in one place, findable by any name, and flags them when the code they describe changes.
+Keeps a codebase's working docs in one place, findable by any name, and shows when the code a doc describes has changed.
 
 ## Running the tool
 
@@ -13,13 +13,13 @@ The tool ships inside this skill. Run it from the repo root as `<this skill's ba
 
 - `nd where`: the docs folder in use and where that choice came from. Exits 1 when the folder is missing.
 - `nd init [--private <folder>]`: set up the docs folder, keeping any file already there. `--private` keeps the notes in a folder outside the repo and saves that choice in this clone's git settings.
-- `nd find <words> [--json] [--limit N] [--all]`: the docs that best match a question, and why each matched. `--all` includes archived docs.
+- `nd find <words> [--json] [--limit N] [--all]`: the docs that best match a question, and why each matched. A result may add how many commits its touched files have had since the doc last changed. `--all` includes archived docs.
 - `nd index`: rebuild `docs/INDEX.md` from front matter. `nd index --check` exits 1 when it's out of date.
-- `nd check [--json]`: docs whose touched code changed since the doc's last commit, or whose front matter is broken.
+- `nd check [--json]`: docs with broken front matter, a touched path that no longer exists, or the wrong status for `archive/`.
 
 ## Before searching code
 
-Run `nd find` with the question, or read `docs/INDEX.md`, and open the matching docs before grepping the code. Docs marked `outdated` are history: use them for background and confirm against the code.
+Run `nd find` with the question, or read `docs/INDEX.md`, and open the matching docs before grepping the code. Docs marked `outdated` are history: use them for background and confirm against the code. When `nd find` says a doc's touched files have had commits since the doc last changed, read that code before relying on the doc, and bring the doc up to date through "Updating a doc" while you're there.
 
 ## Finding docs
 
@@ -27,25 +27,25 @@ Run `nd find` with the question, or read `docs/INDEX.md`, and open the matching 
 2. Report each result's path, title and status, and the terms that matched.
 3. Open the best match when the question needs its content.
 
-When a search missed and the right doc turned up another way, add the missed search words to that doc's `aliases`, run `nd index`, then list what you added in your reply. When `nd check` flags that doc, follow "Updating a doc" first: committing the alias edit marks the doc as checked.
+When a search missed and the right doc turned up another way, add the missed search words to that doc's `aliases`, run `nd index`, then list what you added in your reply. When `nd find` showed commits to that doc's touched files, follow "Updating a doc" first: committing the alias edit resets that count.
 
 ## Writing a doc
 
 1. Pick the type: explainer, investigation, plan, decision or status. Split a doc that mixes types into two, linked through `related`.
 2. Copy the matching template from `docs/_templates/` into the type's folder under `docs/`. When `nd where` reports the folder missing, follow "Setting up a repo" first. When only the template is missing, run `nd init`, which adds it and keeps every existing file.
 3. Name the file specifically, in kebab-case, one topic per file. Number decisions (`0007-...`). Start investigations with the ticket key, or the date when there is none.
-4. Fill the front matter: `summary` in one sentence, 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, `related` docs, `status` and `last_checked` (today's date). Keep every value on one line, and wrap it in double quotes when it contains `: ` or ends with `:`, which YAML would read as a nested key.
+4. Fill the front matter: `summary` in one sentence, 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, `related` docs and `status`. Keep every value on one line, and wrap it in double quotes when it contains `: ` or ends with `:`, which YAML would read as a nested key.
 5. Run `nd index`, and add any new shared terms to `docs/GLOSSARY.md` as `- term = synonym = synonym`.
 
 ## Updating a doc
 
 1. Re-read every path in the doc's `touches`, and its recent history with `git log -- <touches>`.
-2. Edit the body and `status` to match the code as it is now, and set `last_checked` to today.
-3. Run `nd index`. Committing the edit records the doc as checked; for private notes, `last_checked` is the record.
+2. Edit the body, `touches` and `status` to match the code as it is now.
+3. Run `nd index`.
 
-## Checking for stale docs
+## Checking docs
 
-Run `nd check`. Report each finding and offer to update the doc through "Updating a doc". A check reports only: doc content changes wait for that update.
+Run `nd check`. Report each finding and offer to fix it: front matter by editing the doc, and a touched path that no longer exists by finding where that code went, through "Updating a doc". A check reports only.
 
 ## Archiving a doc
 

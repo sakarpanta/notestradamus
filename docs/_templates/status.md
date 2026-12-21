@@ -7,7 +7,6 @@ touches: []
 related: []
 outcome:
 status: draft
-last_checked:
 ---
 
 # Title

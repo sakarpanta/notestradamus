@@ -8,7 +8,6 @@ related: []
 supersedes: []
 superseded_by: []
 status: draft
-last_checked:
 ---
 
 # Title

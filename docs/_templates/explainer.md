@@ -6,7 +6,6 @@ aliases: []
 touches: []
 related: []
 status: draft
-last_checked:
 ---
 
 # Title

@@ -12,7 +12,6 @@ touches:
   - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-21
 ---
 
 # Notestradamus phase one spec

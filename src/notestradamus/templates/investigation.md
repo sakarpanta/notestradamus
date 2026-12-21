@@ -8,7 +8,6 @@ related: []
 ticket:
 outcome:
 status: draft
-last_checked:
 ---
 
 # Title
