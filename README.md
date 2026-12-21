@@ -48,20 +48,19 @@ notestradamus where          # the docs folder in use, and where that choice cam
 notestradamus find how does the retry flow work  # the docs that best match, and why
 notestradamus index          # rebuild docs/INDEX.md from front matter
 notestradamus index --check  # exit 1 if the index is out of date (for CI)
-notestradamus check          # list docs whose touched code changed, or that are malformed
+notestradamus check          # list docs that are malformed or point at code that's gone
 notestradamus check --json   # the same, as JSON for agents and scripts
 ```
 
-`nd` works as a short alias for `notestradamus`. `find` takes `--json`, `--limit N` (5 by default) and `--all` to include archived docs. `check` exits 1 when it finds anything, so it can run in CI or a pre-commit hook. In CI, check out the full history (`fetch-depth: 0` on GitHub Actions), since `check` reads it.
+`nd` works as a short alias for `notestradamus`. `find` takes `--json`, `--limit N` (5 by default) and `--all` to include archived docs. `check` exits 1 when it finds anything, so it can run in CI or a pre-commit hook.
 
-A doc is flagged when:
+`check` flags only what is certainly wrong:
 
-- a path in its `touches` changed in a commit after the doc's own last commit, or, for a doc with no commit in the repo, after its `last_checked` day,
-- a path in its `touches` no longer exists,
-- it has no `touches` and its `last_checked` date is older than `--max-age` days (30 by default),
-- its front matter is missing or lacks a title, type, summary or status.
+- front matter that is missing, broken, or lacks a title, type, summary or status,
+- a path in the doc's `touches` that no longer exists, except in archived and outdated docs,
+- a doc under `archive/` whose status isn't `archived`.
 
-A flag for changed code means the code changed, not that the doc is wrong: it's a prompt to re-read the doc against the code. Editing a doc and committing the edit clears it. Archived and outdated docs are skipped.
+`find` shows a line like "3 commits to the touched files since this doc last changed; confirm against the code" under an explainer or status doc whose code has changed since the doc did. It's a fact, not a verdict: the code changed, and only reading it tells you whether the doc is still right. A doc with no commit in the repo, such as a private note, is counted from the time its file was last modified.
 
 ## Private notes
 
@@ -70,7 +69,7 @@ To keep your own notes on a repo you share, with nothing committed to it, run `/
 ## How it works (phase one)
 
 - All docs live under `docs/`, or a private notes folder, split by type: explainers, investigations, plans, decisions and status.
-- Every doc starts with front matter: a one-line summary, aliases, the files it touches, a status and the date it was last checked.
+- Every doc starts with front matter: a one-line summary, aliases, the files it touches and a status.
 - `docs/INDEX.md` lists every doc in one line, aliases included, and is rebuilt from the front matter.
 - `docs/GLOSSARY.md` maps shared terms to their synonyms, so a search for "membership" also finds "subscription".
 - Lines in `CLAUDE.md` and `AGENTS.md` tell agents to read the index before they search the code, and to use the skill when they write a doc.

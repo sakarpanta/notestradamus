@@ -3,6 +3,7 @@ import re
 import unittest
 from pathlib import Path
 
+import notestradamus
 from notestradamus.frontmatter import split
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +96,19 @@ class SkillTests(unittest.TestCase):
         self.assertIn("run `nd index`", line)
         self.assertIn("When `nd find` showed commits to that doc's touched files", line)
         self.assertIn('"Updating a doc"', line)
+
+    def test_version_is_the_same_everywhere(self):
+        plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertEqual(notestradamus.__version__, "0.3.0")
+        self.assertEqual(plugin["version"], "0.3.0")
+        self.assertIn('version = "0.3.0"', pyproject)
+
+    def test_readme_makes_no_staleness_claims(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for text in ("stale", "last_checked", "--max-age", "fetch-depth"):
+            self.assertNotIn(text, readme)
+        self.assertIn("since this doc last changed", readme)
 
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):
