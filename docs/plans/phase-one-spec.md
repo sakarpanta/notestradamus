@@ -31,7 +31,7 @@ Not in phase one: semantic or vector search, the knowledge graph, syncing docs t
 
 ## What's built
 
-Version 0.3.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills including `/notestradamus:init`, private notes kept outside the repo, a marketplace file so the plugin installs with `/plugin install`, and the bundled `notestradamus` tool (short name `nd`) with `init`, `where`, `index`, `check` and `find`. `check` flags only problems that are certain, and `find` shows when a doc's code has changed since the doc did. The hooks come next, as set out under "Build order".
+Version 0.3.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills including `/notestradamus:init`, private notes kept outside the repo, a marketplace file so the plugin installs with `/plugin install`, and the bundled `notestradamus` tool (short name `nd`) with `init`, `where`, `index`, `check` and `find`. `check` flags only problems that are certain, and `find` shows when a doc's code has changed since the doc did. It also has the three hooks in "Reliable triggering". Part B comes next, as set out under "Build order".
 
 ## Folder layout
 
@@ -237,7 +237,7 @@ When a search misses and the right doc turns up later, the agent adds the missed
 
 - **Part A, done:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and a staleness check based on each doc's own last commit (since dropped, see the next item), with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
 - **Dropping the staleness check, done:** remove it from `check` along with `--max-age`, and remove `last_checked` from the templates, the skill and this repo's docs. Remove the "which docs are stale" workflow from the skill and the claims from the README and the plugin's descriptions. Add the changed-code line to `nd find`. CI stops fetching the full history.
-- **Hooks, next:** the three hooks in "Reliable triggering".
+- **Hooks, done:** the three hooks in "Reliable triggering".
 - **Part B, later:** a front matter editor, `nd new` and `nd archive`.
 - **Follow-up:** files that belong to a doc, such as a script that reproduces a bug or a query an explainer relies on. Each doc may have a folder of the same name beside it, like `investigations/PAY-1423-duplicate-charges/repro.py`, listed in a new `files:` field. `find` matches their names, `check` flags a listed file that's missing, and the skill saves such scripts there instead of in a scratch folder. Today the tool reads only `.md` files, so a script in the docs folder is neither flagged nor findable.
 

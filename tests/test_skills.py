@@ -116,6 +116,12 @@ class SkillTests(unittest.TestCase):
         self.assertIn("nd find", body)
         self.assertIn("commits", body)
 
+    def test_readme_describes_the_hooks(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        section = readme.split("\n## Hooks\n", 1)[1].split("\n## ", 1)[0]
+        for text in ("python3", "session", "front matter", "INDEX.md"):
+            self.assertIn(text, section)
+
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
