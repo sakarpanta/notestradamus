@@ -4,7 +4,6 @@ import tempfile
 import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date
 from pathlib import Path
 
 from notestradamus.cli import main
@@ -40,9 +39,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.run_cli("check")[0], 0)
         write(self.repo, "src/retry.py", "x = 2\n")
         commit(self.repo)
+        self.assertEqual(self.run_cli("check")[0], 0)  # changed code is no longer a finding
+        (self.repo / "src" / "retry.py").unlink()
         code, out = self.run_cli("check")
         self.assertEqual(code, 1)
-        self.assertIn("docs/explainers/retry.md: touched code changed", out)
+        self.assertIn("docs/explainers/retry.md: touched path no longer exists: src/retry.py", out)
+
+    def test_check_has_no_max_age_option(self):
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            main(["--repo", str(self.repo), "check", "--max-age", "30"])
 
     def test_find_prints_matches_and_reasons(self):
         code, out = self.run_cli("find", "how", "does", "retry", "work")
@@ -190,7 +195,7 @@ class CliTests(unittest.TestCase):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
         folder = Path(outside.name).resolve()
-        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"], last_checked=date.today().isoformat()))
+        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"]))
         git(self.repo, "config", "notestradamus.docs", str(folder))
         (self.repo / "src" / "sub").mkdir()
         out, err = io.StringIO(), io.StringIO()

@@ -30,8 +30,7 @@ def _args(argv):
     sub.add_parser("where", help="print the docs folder in use and where that choice came from")
     idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
-    chk = sub.add_parser("check", help="list docs that may be stale or malformed")
-    chk.add_argument("--max-age", type=int, default=30, help="days before a doc with no touches is flagged")
+    chk = sub.add_parser("check", help="list docs that are malformed or point at code that's gone")
     chk.add_argument("--json", action="store_true", help="print findings as JSON")
     fnd = sub.add_parser("find", help="list the docs that best match a question")
     fnd.add_argument("words", nargs="+", help="the question or search words")
@@ -130,14 +129,14 @@ def main(argv=None) -> int:
     if args.command == "find":
         return _find(args, docs, docs_dir, repo)
 
-    findings = check(repo, docs, max_age_days=args.max_age, docs_dir=docs_dir)
+    findings = check(repo, docs)
     if args.json:
         print(json.dumps([{"doc": show(docs_dir / f.doc, repo), "reason": f.reason} for f in findings], indent=2))
     elif findings:
         for f in findings:
             print(f"{show(docs_dir / f.doc, repo)}: {f.reason}")
     else:
-        print(f"all {len(docs)} docs look current")
+        print(f"all {len(docs)} docs are valid")
     return 1 if findings else 0
 
 
