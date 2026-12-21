@@ -85,6 +85,28 @@ class ChangedSinceTests(unittest.TestCase):
         git(self.repo, "merge", "-q", "--no-ff", "-m", "merge feature", "feature")
         self.assertEqual(self.count(), 1)
 
+    def test_older_commits_that_arrive_by_fast_forward_count_for_a_private_note(self):
+        at = lambda day: {"GIT_COMMITTER_DATE": f"{day}T00:00:00Z", "GIT_AUTHOR_DATE": f"{day}T00:00:00Z"}
+        with tempfile.TemporaryDirectory() as tmp:
+            clone = Path(tmp) / "clone"
+            git_env(self.repo, at("2027-06-01"), "clone", "-q", str(self.repo), str(clone))
+            write(self.repo, "src/retry.py", "x = 2\n")
+            git_env(self.repo, at("2027-02-01"), "commit", "-q", "-am", "teammate's older commit")
+            notes = Path(tmp) / "notes"
+            path = write(notes, "explainers/retry.md", doc(touches=["src/retry.py"]))
+            os.utime(path, (1814400000, 1814400000))  # 2027-07-01: after the clone and every earlier commit, before the pull
+            self.assertEqual(self.count(folder=notes, repo=clone), 0)
+            git_env(clone, at("2027-08-01"), "pull", "-q", "--ff-only")
+            self.assertEqual(self.count(folder=notes, repo=clone), 1)
+
+    def test_unreadable_path_beside_a_readable_one_still_counts_the_readable_one(self):
+        outside = tempfile.NamedTemporaryFile(dir=self.repo.parent, suffix=".py")
+        self.addCleanup(outside.close)
+        rel = os.path.relpath(outside.name, self.repo)
+        path = write(self.repo, "docs/explainers/retry.md", doc(touches=[rel, "/etc/hosts", "src/retry.py"]))
+        os.utime(path, (PAST, PAST))
+        self.assertEqual(self.count(), 1)
+
     def test_only_explainers_and_status_docs_are_counted(self):
         self.assertEqual(COUNTED_TYPES, ("explainer", "status"))
         for type_, expected in (("explainer", 1), ("status", 1), ("plan", None), ("investigation", None),

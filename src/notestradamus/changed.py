@@ -48,12 +48,19 @@ def _since_commit(repo: Path, commit: str, paths: list[str]) -> list[str]:
 
 
 def _since_time(repo: Path, when: datetime, paths: list[str]) -> list[str]:
-    """Commits to ``paths`` after ``when``. The first-parent pass also catches a
-    merge that brought in commits written before ``when``."""
+    """Commits to ``paths`` that are dated after ``when``, or that reached HEAD
+    after it. The first-parent pass catches a merge that brought in commits
+    written before ``when``; HEAD's reflog catches older commits that arrived by
+    fast-forward, rebase or checkout. When the reflog starts after ``when``,
+    git gives its first entry, and everything after that arrived later anyway."""
     since = when.isoformat(timespec="seconds")
     commits: list[str] = []
-    for extra in ([], ["--first-parent"]):
-        commits += [c for c in _log(repo, *extra, f"--since={since}", "--", *paths) if c not in commits]
+    ranges = [["--first-parent", f"--since={since}"], [f"--since={since}"]]
+    then = _git(repo, "rev-parse", "--verify", "-q", f"HEAD@{{{since}}}").stdout.strip()
+    if then:
+        ranges.append([f"{then}..HEAD"])
+    for extra in ranges:
+        commits += [c for c in _log(repo, *extra, "--", *paths) if c not in commits]
     return commits
 
 
@@ -65,7 +72,7 @@ def changed_since(repo: Path, doc: Doc, docs_dir: Path) -> int | None:
         return None
     if doc.meta.get("status") in ("outdated", "archived") or doc.path.parts[0] == "archive":
         return None
-    paths = [p for p in doc.list_field("touches") if (repo / p).exists()]
+    paths = [p for p in doc.list_field("touches") if (repo / p).exists() and _inside(repo / p, repo)]
     if not paths or _shallow(repo):
         return None
     file = docs_dir / doc.path

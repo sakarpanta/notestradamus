@@ -110,6 +110,12 @@ class SkillTests(unittest.TestCase):
             self.assertNotIn(text, readme)
         self.assertIn("since this doc last changed", readme)
 
+    def test_update_without_a_doc_offers_docs_whose_code_changed(self):
+        body = skill("update")[1]
+        self.assertNotIn("nd check", body)
+        self.assertIn("nd find", body)
+        self.assertIn("commits", body)
+
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
