@@ -10,6 +10,7 @@ from unittest import mock
 
 from notestradamus import hooks
 from notestradamus.cli import main
+from notestradamus.docs import load
 from notestradamus.hooks import CAP, EVENTS, docs_folder, index_context, post_write, run
 from notestradamus.scaffold import scaffold
 
@@ -228,6 +229,37 @@ def declared(event):
     entries = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"][event]
     assert len(entries) == 1 and len(entries[0]["hooks"]) == 1
     return entries[0]
+
+
+class EncodingTests(HookCase):
+    def test_hook_input_is_read_as_utf8_whatever_the_locale(self):
+        self.set_up_docs("retry-flow")
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes \u201cquoted\u201d\n")
+        payload = json.dumps({"cwd": str(self.repo), "tool_input": {"file_path": str(path),
+                              "content": "# Notes \u201cquoted\u201d\n"}}, ensure_ascii=False).encode("utf-8")
+        stdin = io.TextIOWrapper(io.BytesIO(payload), encoding="cp1252")
+        out = io.StringIO()
+        with mock.patch("sys.stdin", stdin), redirect_stdout(out):
+            self.assertEqual(main(["hook", "post-write"]), 0)
+        self.assertIn("isn't a valid doc yet", out.getvalue())
+
+    def test_a_doc_that_is_not_utf8_is_reported_not_fatal(self):
+        self.set_up_docs("retry-flow")
+        (self.folder / "explainers" / "latin.md").write_bytes(b"# Caf\xe9\n")
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
+        message = post_write({"cwd": str(self.repo), "tool_input": {"file_path": str(path)}})
+        self.assertIn(f"{path} isn't a valid doc yet: no front matter.", message)
+        latin = [d for d in load(self.folder) if d.path.name == "latin.md"]
+        self.assertEqual(len(latin), 1)
+        self.assertIn("not UTF-8", latin[0].error)
+
+    def test_a_failed_rebuild_still_reports_the_front_matter(self):
+        self.set_up_docs()
+        path = write(self.repo, "docs/explainers/notes.md", doc().replace("status: current\n", ""))
+        with mock.patch("pathlib.Path.write_text", side_effect=PermissionError("read-only")):
+            message = post_write({"cwd": str(self.repo), "tool_input": {"file_path": str(path)}})
+        self.assertEqual(message.count("\n"), 0)
+        self.assertIn("isn't a valid doc yet: missing 'status'", message)
 
 
 class HooksFileTests(HookCase):

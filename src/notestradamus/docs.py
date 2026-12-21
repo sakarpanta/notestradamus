@@ -60,6 +60,9 @@ def load(docs_dir: Path) -> list[Doc]:
         except FrontMatterError as exc:
             docs.append(Doc(rel, {}, f"bad front matter: {exc}"))
             continue
+        except UnicodeDecodeError:
+            docs.append(Doc(rel, {}, "not UTF-8; save it as UTF-8"))
+            continue
         if meta is None:
             docs.append(Doc(rel, {}, "no front matter"))
         else:

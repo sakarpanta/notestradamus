@@ -74,7 +74,7 @@ The plugin ships three Claude Code hooks, so finding and filing docs doesn't dep
 - When Claude hands a question to an Explore, Plan or general-purpose helper, the helper gets the same text, since those helpers start without CLAUDE.md.
 - After Claude writes or edits a doc, its front matter is checked and `INDEX.md` is rebuilt if it no longer matches. Problems go straight back to Claude to fix; you don't see an error.
 
-The hooks stay silent in any repo Notestradamus hasn't set up, which they tell by the header `nd index` writes at the top of `INDEX.md`. They need `python3`, and do nothing without it. They see only Claude's own file edits, so a doc changed in the shell or by hand waits for `nd check` in CI. To turn them off, turn the plugin off.
+The hooks stay silent in any repo Notestradamus hasn't set up, which they tell by the header `nd index` writes at the top of `INDEX.md`. They need `python3`, and do nothing without it. They're tested on macOS and Linux; Windows is untested. They see only Claude's own file edits, so a doc changed in the shell or by hand waits for `nd check` in CI. To turn them off, turn the plugin off.
 
 ## How it works (phase one)
 

@@ -99,7 +99,8 @@ def _init(args, repo) -> int:
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["hook"]:  # run by Claude Code's hooks: always exit 0, print only the reply
-        reply = run(argv[1] if len(argv) > 1 else "", sys.stdin)
+        # Read bytes, so the payload is decoded as UTF-8 whatever the locale, as on Windows.
+        reply = run(argv[1] if len(argv) > 1 else "", getattr(sys.stdin, "buffer", sys.stdin))
         if reply:
             print(reply)
         return 0

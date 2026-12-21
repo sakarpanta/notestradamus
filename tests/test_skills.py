@@ -121,6 +121,7 @@ class SkillTests(unittest.TestCase):
         section = readme.split("\n## Hooks\n", 1)[1].split("\n## ", 1)[0]
         for text in ("python3", "session", "front matter", "INDEX.md"):
             self.assertIn(text, section)
+        self.assertIn("Windows is untested", section)
 
     def test_pointer_files_have_reading_and_writing_lines(self):
         for name in ("CLAUDE.md", "AGENTS.md"):

@@ -75,12 +75,15 @@ def post_write(payload: dict) -> str | None:
         return None
     lines = []
     docs = load(folder)
+    problems = next((d.problems() for d in docs if d.path == rel), [])
     index_path = folder / "INDEX.md"
     new = render(docs)
-    if new != index_path.read_text(encoding="utf-8"):
-        index_path.write_text(new, encoding="utf-8")
-        lines.append(f"Notestradamus: rebuilt {index_path} to match the docs.")
-    problems = next((d.problems() for d in docs if d.path == rel), [])
+    try:
+        if new != index_path.read_text(encoding="utf-8"):
+            index_path.write_text(new, encoding="utf-8")
+            lines.append(f"Notestradamus: rebuilt {index_path} to match the docs.")
+    except OSError:
+        pass  # a read-only index stays as it is; the front matter report still goes out
     if problems:
         lines.append(
             f"Notestradamus: {file} isn't a valid doc yet: {'; '.join(problems)}. Fix its front matter now. "
