@@ -227,9 +227,9 @@ When a search misses and the right doc turns up later, the agent adds the missed
 
 ### Build order
 
-- **Part A, now:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
+- **Part A, done:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
+- **Hooks, now:** the three hooks in "Reliable triggering".
 - **Part B, later:** a front matter editor, `nd new`, `nd archive` and `nd mark-checked`, which sets `last_checked` to today after an update and refuses when a touched path is missing or has uncommitted changes.
-- **Later still:** the hooks in "Reliable triggering".
 - **Follow-up:** files that belong to a doc, such as a script that reproduces a bug or a query an explainer relies on. Each doc may have a folder of the same name beside it, like `investigations/PAY-1423-duplicate-charges/repro.py`, listed in a new `files:` field. `find` matches their names, `check` flags a listed file that's missing, and the skill saves such scripts there instead of in a scratch folder. Today the tool reads only `.md` files, so a script in the docs folder is neither flagged nor findable.
 
 Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself, setting `last_checked` to today whenever it re-verifies a doc.
@@ -252,12 +252,28 @@ Whether a plain request starts the skill is the agent's judgment call, so it can
 
 1. The skill's description lists the words people use for these docs, such as "write up", "document how X works", "postmortem", "RFC", "ADR" and "notes on", so more requests match.
 2. The reading and writing lines in CLAUDE.md and AGENTS.md are always loaded, so agents follow them more reliably than a description match.
-3. The plugin ships two hooks. Claude Code runs them itself, so they fire every time:
-   - After any markdown file is written under `docs/`, a hook runs the check on that file. If its front matter is missing or broken, the agent is told at once and fixes it, whether or not the skill started.
-   - At session start, a hook puts a pointer to `docs/INDEX.md` into context, or the index itself when it's small, so finding docs doesn't depend on the skill starting.
+3. The plugin ships three hooks. Claude Code runs them itself, so they fire every time:
+   - After the agent writes or edits a markdown file in the docs folder, a hook checks that file and brings `INDEX.md` up to date. If the file's front matter is missing or broken, the agent is told at once and fixes it, whether or not the skill started.
+   - At session start, a hook puts the index itself into context while it's 4,000 characters or less, about 1,000 tokens, so the agent can open the right doc in one step. Above that it puts in one line instead, naming the index and how many docs it lists, so the cost stays flat as docs pile up. It runs again on resume and after compaction, as Claude Code does for every session-start hook.
+   - When the agent starts an Explore, Plan or general-purpose helper, a hook gives the helper the same text. Explore and Plan helpers start without CLAUDE.md, and the session-start hook doesn't reach helpers, so without this hook a "how does X work" question handed to one would skip the docs.
 4. `notestradamus check` in CI fails on any doc under `docs/` without valid front matter. This is the last net, and the only one that covers agents without hooks, such as Cursor and Codex.
 
-- With these layers the skill is best effort and the hook after writes is the guarantee.
+How the hooks are built:
+
+- The plugin declares them in `hooks/hooks.json`. Each runs the bundled launcher with the hook's JSON on standard input: `nd hook post-write`, `nd hook session-start` or `nd hook subagent-start`. The logic is Python with tests like the rest of the tool.
+- A hook never shows an error. Each command first checks that `python3` exists and exits quietly if not, `nd hook` exits 0 whatever happens inside it, and each hook is cut off after 10 seconds. Without this, a missing Python or a bug would put an error on every write in every repo.
+- The hooks act only in a folder Notestradamus set up: one whose `INDEX.md` starts with the header `nd index` writes. The plugin is installed once per person, so its hooks run in every repo they open, and many repos have a `docs/` folder that has nothing to do with Notestradamus. The header also tells a generated index apart from a docs site's own `index.md`, which is the same file name on a Mac.
+- "The docs folder" is the one `nd where` reports for the session's repo, so private notes outside the repo are covered. The after-write hook also tries the repo the written file is in, so a doc written into another set-up repo is still checked.
+- The after-write hook says nothing for a file outside the docs folder, or for `INDEX.md`, `GLOSSARY.md` and `_templates/`.
+- The after-write hook checks front matter only, the same rules `nd check` applies for malformed docs. Staleness needs the doc's commits, which a doc being written doesn't have yet.
+- The after-write hook rebuilds `INDEX.md` itself when it no longer matches the docs, and tells the agent in one line that it did. A new doc always leaves the index out of date for a moment, so reporting that instead would be a complaint on every new doc.
+- The session-start text names the docs folder in full, because the index's links are relative to it, and says the index is already loaded, so the agent doesn't read `INDEX.md` a second time. The hook says nothing when the index lists no docs.
+- Messages reach the agent as extra context, beside the write's result or at the start of the session or helper. The person doesn't see an error.
+- The after-write hook sees only the agent's own file tools. A doc changed through the shell, such as one moved with `git mv`, or edited by a person isn't checked until CI runs.
+- Hooks can't be turned off per repo; turning the plugin off turns them off.
+- Other ways considered for session start: the whole index always, whose cost grows with every doc; only the one-line pointer, which always costs an extra read; and no hook, relying on the CLAUDE.md line, which works only when the agent follows it. The index under a cap gets the one-step find at a bounded cost.
+
+- With these layers the skill is best effort. The hook after writes catches a doc the agent writes with its file tools, and CI catches the rest.
 - A doc written outside `docs/`, such as a loose `NOTES.md` at the repo root, is caught only by layer 2. The hooks don't flag markdown outside `docs/`, because that would nag about READMEs and changelogs.
 
 ## Phase two: knowledge graph
