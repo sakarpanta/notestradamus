@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -218,6 +219,58 @@ class RunTests(HookCase):
     def test_cli_is_quiet_and_exits_0_whatever_it_is_given(self):
         for args in (("hook",), ("hook", "bogus"), ("hook", "post-write", "extra"), ("hook", "session-start")):
             self.assertEqual(self.cli(*args, stdin="not json"), (0, "", ""), args)
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def declared(event):
+    """The one hook entry declared for a Claude Code event."""
+    entries = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"][event]
+    assert len(entries) == 1 and len(entries[0]["hooks"]) == 1
+    return entries[0]
+
+
+class HooksFileTests(HookCase):
+    def test_declares_three_hooks_with_a_10_second_limit(self):
+        for event, name, matcher in (("PostToolUse", "post-write", "Write|Edit|MultiEdit"),
+                                     ("SessionStart", "session-start", None),
+                                     ("SubagentStart", "subagent-start", "Explore|Plan|general-purpose")):
+            entry = declared(event)
+            self.assertEqual(entry.get("matcher"), matcher)
+            hook = entry["hooks"][0]
+            self.assertEqual((hook["type"], hook["timeout"]), ("command", 10))
+            self.assertIn(f'"${{CLAUDE_PLUGIN_ROOT}}/skills/notestradamus/scripts/nd" hook {name}', hook["command"])
+
+    def shell(self, event, stdin, path=None):
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        env["CLAUDE_PLUGIN_ROOT"] = str(ROOT)
+        if path is not None:
+            env["PATH"] = path
+        return subprocess.run(["/bin/sh", "-c", declared(event)["hooks"][0]["command"]], input=stdin, cwd=self.repo,
+                              env=env, capture_output=True, text=True)
+
+    def test_declared_commands_work_end_to_end(self):
+        self.set_up_docs("retry-flow")
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
+        wrote = json.dumps({"cwd": str(self.repo), "tool_input": {"file_path": str(path)}})
+        result = self.shell("PostToolUse", wrote)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertIn("isn't a valid doc yet", json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"])
+        for event in ("SessionStart", "SubagentStart"):
+            result = self.shell(event, json.dumps(self.session()))
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["hookEventName"], event)
+
+    def test_declared_commands_are_silent_on_bad_input(self):
+        for event in ("PostToolUse", "SessionStart", "SubagentStart"):
+            result = self.shell(event, "not json")
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""), event)
+
+    def test_declared_commands_are_silent_without_python3(self):
+        with tempfile.TemporaryDirectory() as empty:
+            for event in ("PostToolUse", "SessionStart", "SubagentStart"):
+                result = self.shell(event, json.dumps(self.session()), path=empty)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""), event)
 
 if __name__ == "__main__":
     unittest.main()
