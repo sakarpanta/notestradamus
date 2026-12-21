@@ -95,6 +95,38 @@ class CliTests(unittest.TestCase):
         git(self.repo, "config", "notestradamus.docs", str(folder))
         self.assertEqual(self.run_cli("where"), (0, f"{folder} (from git config notestradamus.docs)\n"))
 
+    def test_find_shows_commits_to_the_touched_files_since_the_doc_changed(self):
+        self.assertNotIn("since this doc last changed", self.run_cli("find", "retry")[1])
+        self.assertEqual(json.loads(self.run_cli("find", "retry", "--json")[1])[0]["changed_since"], 0)
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo)
+        code, out = self.run_cli("find", "retry")
+        self.assertEqual(code, 0)
+        self.assertIn("\n  1 commit to the touched files since this doc last changed; confirm against the code\n", out)
+        self.assertEqual(json.loads(self.run_cli("find", "retry", "--json")[1])[0]["changed_since"], 1)
+
+    def test_find_leaves_the_count_out_for_a_plan(self):
+        write(self.repo, "docs/plans/retry-plan.md", doc("Retry plan", "plan", touches=["src/retry.py"]))
+        commit(self.repo)
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo)
+        data = json.loads(self.run_cli("find", "plan", "--json")[1])
+        self.assertEqual([r["doc"] for r in data], ["docs/plans/retry-plan.md"])
+        self.assertNotIn("changed_since", data[0])
+        self.assertNotIn("since this doc last changed", self.run_cli("find", "plan")[1])
+
+    def test_find_works_without_git_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = Path(tmp)
+            write(plain, "src/retry.py", "x = 1\n")
+            write(plain, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = main(["--repo", str(plain), "find", "retry"])
+            self.assertEqual((code, err.getvalue()), (0, ""))
+            self.assertIn("docs/explainers/retry.md", out.getvalue())
+            self.assertNotIn("since this doc last changed", out.getvalue())
+
     def test_where_reports_a_missing_folder(self):
         git(self.repo, "config", "notestradamus.docs", "/no/such/notes")
         code, out = self.run_cli("where")

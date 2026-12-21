@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .changed import changed_since, line
 from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
@@ -54,6 +55,7 @@ def _positive(value: str) -> int:
 def _find(args, docs, docs_dir, repo) -> int:
     query = " ".join(args.words)
     results = find(docs, query, load_glossary(docs_dir / "GLOSSARY.md"), include_archived=args.all)[: args.limit]
+    counts = [changed_since(repo, r.doc, docs_dir) for r in results]
     if args.json:
         print(json.dumps([{
             "doc": show(docs_dir / r.doc.path, repo),
@@ -61,14 +63,17 @@ def _find(args, docs, docs_dir, repo) -> int:
             "status": r.doc.meta.get("status"),
             "score": r.score,
             "matches": [{"term": h.term.text, "field": h.field, "via": h.term.via} for h in r.hits],
-        } for r in results], indent=2))
+            **({} if count is None else {"changed_since": count}),
+        } for r, count in zip(results, counts)], indent=2))
     elif not results:
         print(f"no docs match '{query}'", file=sys.stderr)
-    for r in [] if args.json else results:
+    for r, count in [] if args.json else zip(results, counts):
         status = r.doc.meta.get("status")
         warning = " — outdated, don't rely on it" if status == "outdated" else ""
         print(f"{show(docs_dir / r.doc.path, repo)}: {r.doc.title} ({status}, score {r.score:g}){warning}")
         print("  " + "; ".join(describe(h) for h in r.hits))
+        if line(count):
+            print("  " + line(count))
     return 0 if results else 1
 
 
