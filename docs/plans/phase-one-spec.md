@@ -1,7 +1,7 @@
 ---
 title: Notestradamus phase one spec
 type: plan
-summary: What phase one of Notestradamus covers, from folder layout and front matter to aliases, staleness checks and commands.
+summary: What phase one of Notestradamus covers, from folder layout and front matter to aliases, search, checks and commands.
 aliases:
   - spec
   - design doc
@@ -12,7 +12,7 @@ touches:
   - skills/notestradamus/
 related: []
 status: draft
-last_checked: 2026-12-20
+last_checked: 2026-12-21
 ---
 
 # Notestradamus phase one spec
@@ -25,14 +25,14 @@ Goals:
 
 - An agent asked about a topic finds the relevant doc in one or two steps, starting from the index.
 - Docs are findable by synonyms, code names and nicknames, not only the words in their title.
-- Each doc says which code it covers, so the skill can tell when it may be out of date.
+- Each doc says which code it covers, so an agent about to rely on it can see whether that code has changed since the doc was written.
 - Everything is plain markdown in the repo, readable by any agent or person, with no extra service to run.
 
-Not in phase one: semantic or vector search, the knowledge graph, and syncing docs to a wiki or Notion.
+Not in phase one: semantic or vector search, the knowledge graph, syncing docs to a wiki or Notion, and deciding whether a doc is out of date. The tool reports what it knows for certain, and the agent or person reading judges the rest.
 
 ## What's built
 
-Version 0.2.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills including `/notestradamus:init`, private notes kept outside the repo, a marketplace file so the plugin installs with `/plugin install`, and the bundled `notestradamus` tool (short name `nd`) with `init`, `where`, `index`, `check` and `find`. Part B comes next, as set out under "Build order".
+Version 0.2.0 has Part A of the build order: the skill, a template for each doc type, the typed-only command skills including `/notestradamus:init`, private notes kept outside the repo, a marketplace file so the plugin installs with `/plugin install`, and the bundled `notestradamus` tool (short name `nd`) with `init`, `where`, `index`, `check` and `find`. `check`, the templates and the skill still carry the staleness check and the `last_checked` field that this spec has since dropped; removing them comes next, as set out under "Build order".
 
 ## Folder layout
 
@@ -63,7 +63,7 @@ The folder is `docs/` at the repo root unless the person chose private notes (be
 
 One person can keep private notes on a repo they share with others, with nothing committed to it.
 
-- The notes live in a folder outside the repo. `/notestradamus:init` asks where, offering `~/notes/<repo-name>/` as the default, and sets nothing up until the person answers. Outside is safer than a hidden folder inside the repo, which `git clean -fdx` or deleting the clone would wipe, and which could collide with the repo's own `docs/`. The folder can be its own git repo for history or backup; staleness doesn't depend on it.
+- The notes live in a folder outside the repo. `/notestradamus:init` asks where, offering `~/notes/<repo-name>/` as the default, and sets nothing up until the person answers. Outside is safer than a hidden folder inside the repo, which `git clean -fdx` or deleting the clone would wipe, and which could collide with the repo's own `docs/`. The folder can be its own git repo for history or backup.
 - `nd init --private <folder>` sets up the folder and stores its path in the repo's own git settings, `git config notestradamus.docs <folder>`. That lives in `.git/config`, so it's never committed and applies to that clone only. It refuses a folder inside the repo, where the notes could end up committed, and saves the setting only once the folder is set up.
 - Every command finds the folder the same way: `--docs` first, then the `notestradamus.docs` git setting, then `docs/`. `nd where` prints the folder in use and where that choice came from, for when the person forgets.
 - The reading and writing lines go in `CLAUDE.local.md` at the repo root, which Claude Code loads on its own, and name the notes folder. `/notestradamus:init` adds `CLAUDE.local.md` to the personal ignore list, the file `git rev-parse --git-path info/exclude` names (`.git/info/exclude` in a plain clone; `.git` is a file in a worktree or submodule), so `.gitignore` stays untouched. Agents that read only AGENTS.md have no personal equivalent and won't see the lines. An ignore list can't hide a file git already tracks, so when `CLAUDE.local.md` or `.claude/settings.local.json` is tracked, `/notestradamus:init` leaves it unchanged and asks where the lines should go.
@@ -103,13 +103,13 @@ touches:                   # files, folders or modules this doc describes
 related:                   # other docs, by path under docs/
   - decisions/0007-use-idempotency-keys.md
 status: current            # draft | current | outdated | archived
-last_checked: 2026-12-14
 ---
 ```
 
 - `summary` is one sentence and becomes the doc's line in the index.
-- `touches` holds repo-relative paths, with folders ending in `/`. It drives the staleness check.
+- `touches` holds repo-relative paths, with folders ending in `/`. `find` uses it to show whether that code has changed since the doc did, and `check` flags a path that no longer exists.
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
+- Older docs may carry `last_checked` or `checked_at_commit`. Both are ignored.
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
 - Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway. A value that contains `: ` or ends with `:` goes in double quotes; unquoted, it's rejected, as standard YAML rejects it, so editors and GitHub can read every doc's front matter.
 - Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
@@ -159,27 +159,36 @@ Rules:
 - `docs/GLOSSARY.md` maps shared terms to their synonyms, such as "subscription = plan = membership". The skill expands a search through the glossary before it greps.
 - When a search misses and the right doc turns up later, the skill adds the missed search words to that doc's aliases.
 
-## Staleness checks
+## Checks and changed code
 
-`notestradamus check` flags a doc for review when code it `touches` has changed since the doc itself last changed. The doc's own git history is its record of when it was last checked, so there's no commit to write down and nothing for a squash or rebase merge to orphan.
+Phase one doesn't try to decide whether a doc is stale. The tool reports what it can know for certain, and the agent or person reading the doc judges the rest.
 
-1. Find the last commit that changed the doc's file: `git log -1 --format=%H -- <doc>`.
-2. Run `git log <that commit>..HEAD -- <touches>` to see whether any touched path changed after it.
-3. Flag the doc if a touched path changed after it, or a touched path no longer exists. In a shallow clone, where that history is cut off, each doc with `touches` is flagged as having no history to check, rather than passing.
+`notestradamus check` flags only what is certainly wrong:
 
-A doc with no commit in the code repo, because it's private notes outside the repo or not committed yet, is checked against its `last_checked` date instead: any commit to a touched path after that day flags it, including a merge that brings in work written earlier. Commits from the day itself don't count, so a doc written today isn't flagged by today's work; the cost is that later changes on the same day are missed until the next check after it.
-4. When an agent or person re-verifies the doc, they edit it: at least `last_checked`, and the body or `status` if needed. Committing that edit is what marks the doc checked.
+- Front matter that is missing or broken, lacks a title, type, summary or status, or has an unknown type or status.
+- A path in `touches` that no longer exists. Archived and outdated docs are skipped, since they're history.
+- A doc under `archive/` whose status isn't `archived`, so `check` and the index agree on what's archived.
 
-- A doc edited in the same commit as its code, as a squash merge does, counts as checked against that code.
-- Any edit to a doc counts as a check, even a typo fix. The update workflow asks the agent to re-read the touched code before it edits the doc, which is what makes an edit a real check.
-- Older docs may still carry a `checked_at_commit` field. `check` ignores it, and the templates no longer have it.
+The command exits 1 when it finds anything, so it can run in CI or a pre-commit hook, and `--json` prints findings for agents and scripts. It reads no git history, so a shallow clone works. A check only reports. It never rewrites a doc's content on its own.
 
-- Docs with no `touches`, such as most status docs, fall back to age: they're flagged once `last_checked` is older than `--max-age` days, 30 by default.
-- Docs with missing or broken front matter, or no title, type, summary or status, are flagged too. Archived and outdated docs are skipped.
-- A `last_checked` date more than one day in the future is flagged. One day of slack lets a writer ahead of UTC pass a CI runner on UTC.
-- A doc under `archive/` whose status isn't `archived` is flagged, and docs under `archive/` are never checked for staleness, so `check` and the index agree on what's archived.
-- The command exits 1 when it finds anything, so it can run in CI or a pre-commit hook, and `--json` prints findings for agents and scripts.
-- A check only reports. It never rewrites a doc's content on its own.
+`nd find` adds one line to a result when the doc's code has changed since the doc did, such as "3 commits to the touched files since this doc last changed; confirm against the code."
+
+- The count is the commits to the doc's `touches` after the doc's own last commit. A doc with no commit in the repo, because it's private notes outside it or not committed yet, is counted from the time its file was last modified.
+- The line is shown for explainers and status docs, the two types that say how things are now. Investigations, plans and decisions record a moment, and code changing after them is expected.
+- No line means no commits, no `touches`, or no way to count, as in a shallow clone. Outdated docs already carry their own warning.
+- `--json` gives the count as `changed_since`, left out when there's nothing to count.
+- The line is a fact, never a verdict. An agent that sees it reads the touched code before relying on the doc, and brings the doc up to date while it's there.
+- Any committed edit to a doc resets the count, even one that only adds an alias. So before a small edit to a doc whose line shows commits, the agent brings the doc up to date first.
+
+Why there's no staleness check: versions up to 0.2.0 had one. `check` flagged a doc when its touched code had a commit after the doc's own last commit, or after a `last_checked` date in the front matter, and flagged a doc with no `touches` after 30 days. It was dropped because:
+
+- A commit to a touched file says the code changed, never that the doc is wrong. A rename or a change to an unrelated function flagged the doc, and a folder in `touches` flagged it on every commit.
+- It missed real drift: a change in a file the doc didn't list, or any doc that had a typo fixed since.
+- Failing CI on a guess teaches people to silence it. In this repo the quickest way to pass was to commit the spec alongside each code change.
+- Plans, investigations and decisions can't go stale this way, and a plan was flagged the moment work on it began.
+- It carried most of the tool's edge cases: shallow clones, squash merges, dates for private notes and time zones.
+
+`touches` stays in every doc, so a better check can come later without rewriting any doc.
 
 ## Skill commands and workflows
 
@@ -196,7 +205,7 @@ The plugin ships one skill that Claude starts on its own and one small skill per
 | `/notestradamus:check` and `index` | Not skills | The agent runs the bundled tool directly. |
 
 - Each typed-only skill is a few lines: it loads the `notestradamus` skill and follows one named section of it, passing its arguments through. Workflows are written once, in the main skill, because plain requests only ever reach the main skill.
-- Plain requests, such as "write up how the retry flow works" or "which docs are stale?", start the main skill from its description. Its description lists the words people use for these docs, such as "write up", "document how X works", "postmortem", "RFC", "ADR" and "notes on". The description must stay under Claude Code's listing cap of 1,536 characters.
+- Plain requests, such as "write up how the retry flow works" or "is there a doc on billing?", start the main skill from its description. Its description lists the words people use for these docs, such as "write up", "document how X works", "postmortem", "RFC", "ADR" and "notes on". The description must stay under Claude Code's listing cap of 1,536 characters.
 - There's no `/nd` short form inside Claude Code: plugin skills are always prefixed with the plugin's name, so it would be `/notestradamus:nd` at best. `nd` stays the short name of the command line tool.
 
 The skill's description and the two lines in CLAUDE.md and AGENTS.md cover working docs about code. A team that wants Notestradamus for every document Claude writes in the repo can opt in: `/notestradamus:init` offers a wider line, "When asked to create or write any document, use the Notestradamus skill to write and file it." Without that line, other documents are written the usual way.
@@ -221,18 +230,19 @@ The plugin already contains the whole repo, including the Python package, so the
 3. Score each doc. A term matches a field when the field contains it starting at a word boundary, ignoring case, so "retry" matches "retrying" and "out of date" matches as a phrase. Terms shorter than three characters, such as "db", match whole words only. Each matched term scores 4 in the title or an alias, 2 in the summary and 1 in the body, counted once per field. A glossary term scores half. A term that is both typed and reached through the glossary counts once, as typed.
 4. Sort by score, highest first, then by path. Drop docs that score nothing. Mark outdated docs, and leave archived docs out unless `--all` is given.
 
-Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`.
+Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`. A result whose code has changed since the doc did also gets the line described under "Checks and changed code".
 
-When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. When `nd check` flags that doc, the agent updates it first, since committing the alias edit marks the doc as checked. It edits the front matter by hand until the tool can write front matter.
+When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. When `find` showed commits to that doc's touched files, the agent brings the doc up to date first, since committing the alias edit resets that count. It edits the front matter by hand until the tool can write front matter.
 
 ### Build order
 
-- **Part A, done:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and the staleness check based on each doc's own last commit, with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
-- **Hooks, now:** the three hooks in "Reliable triggering".
-- **Part B, later:** a front matter editor, `nd new`, `nd archive` and `nd mark-checked`, which sets `last_checked` to today after an update and refuses when a touched path is missing or has uncommitted changes.
+- **Part A, done:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and a staleness check based on each doc's own last commit (since dropped, see the next item), with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
+- **Next, dropping the staleness check:** remove it from `check` along with `--max-age`, and remove `last_checked` from the templates, the skill and this repo's docs. Remove the "which docs are stale" workflow from the skill and the claims from the README and the plugin's descriptions. Add the changed-code line to `nd find`. CI stops fetching the full history.
+- **Then, hooks:** the three hooks in "Reliable triggering".
+- **Part B, later:** a front matter editor, `nd new` and `nd archive`.
 - **Follow-up:** files that belong to a doc, such as a script that reproduces a bug or a query an explainer relies on. Each doc may have a folder of the same name beside it, like `investigations/PAY-1423-duplicate-charges/repro.py`, listed in a new `files:` field. `find` matches their names, `check` flags a listed file that's missing, and the skill saves such scripts there instead of in a scratch folder. Today the tool reads only `.md` files, so a script in the docs folder is neither flagged nor findable.
 
-Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself, setting `last_checked` to today whenever it re-verifies a doc.
+Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself.
 
 `nd init` sets up the docs folder: the folder itself, an `INDEX.md` listing any docs already there, a `GLOSSARY.md` with only its heading, and `_templates/` with one template per type. It never overwrites a file that's already there, reports what it created and what it kept, and is safe to run twice. Type folders appear when their first doc is written, since git doesn't keep empty folders.
 
@@ -265,7 +275,7 @@ How the hooks are built:
 - The hooks act only in a folder Notestradamus set up: one whose `INDEX.md` starts with the header `nd index` writes. The plugin is installed once per person, so its hooks run in every repo they open, and many repos have a `docs/` folder that has nothing to do with Notestradamus. The header also tells a generated index apart from a docs site's own `index.md`, which is the same file name on a Mac.
 - "The docs folder" is the one `nd where` reports for the session's repo, so private notes outside the repo are covered. The after-write hook also tries the repo the written file is in, so a doc written into another set-up repo is still checked.
 - The after-write hook says nothing for a file outside the docs folder, or for `INDEX.md`, `GLOSSARY.md` and `_templates/`.
-- The after-write hook checks front matter only, the same rules `nd check` applies for malformed docs. Staleness needs the doc's commits, which a doc being written doesn't have yet.
+- The after-write hook checks front matter only, the same rules `nd check` applies for malformed docs.
 - The after-write hook rebuilds `INDEX.md` itself when it no longer matches the docs, and tells the agent in one line that it did. A new doc always leaves the index out of date for a moment, so reporting that instead would be a complaint on every new doc.
 - The session-start text names the docs folder in full, because the index's links are relative to it, and says the index is already loaded, so the agent doesn't read `INDEX.md` a second time. The hook says nothing when the index lists no docs.
 - Messages reach the agent as extra context, beside the write's result or at the start of the session or helper. The person doesn't see an error.
@@ -280,20 +290,21 @@ How the hooks are built:
 
 Phase two builds a graph from fields phase one already collects, so no doc needs rewriting.
 
-- `touches` gives doc-to-code links, so an agent editing a file can pull up every doc about it, and a pull request can list the docs it may make stale.
+- `touches` gives doc-to-code links, so an agent editing a file can pull up every doc about it, and a pull request can list the docs that describe the code it changes.
 - `related`, `supersedes` and `superseded_by` give doc-to-doc links.
 - Aliases and the glossary become shared concepts that connect docs using the same terms.
 - Semantic search over doc bodies can sit beside the alias search.
+- A real staleness check, if one proves possible, belongs here: an agent reading a doc beside the diff of its touched code.
 
 To keep that path open, phase one keeps `touches` repo-relative and `related` as paths under `docs/`, so both parse cleanly later.
 
 ## Open questions
 
 - [x] Root folder: `docs/`, `docs/dev/`, or a hidden folder like `.agent-docs/`? Many repos already use `docs/` for user-facing docs. Resolved: `docs/`, with `--docs` to point the tool elsewhere.
-- [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed by default, since staleness checks run in CI, with private notes outside the repo for one person.
+- [x] Should teams commit these docs to the shared repo, or keep them local and gitignored? Resolved: committed by default, so the team and its agents share them, with private notes outside the repo for one person.
 - [ ] Are the five doc types right, or are runbooks, meeting notes or others missing?
 - [x] Should the skill be run by `/nd` commands, by plain requests, or both? Resolved: both. Plain requests start the main skill, each command is a typed-only skill such as `/notestradamus:find`, and `/notestradamus:init` offers an opt-in line so every document request uses it.
-- [ ] Should `/notestradamus:init` also offer a pre-commit hook for `notestradamus check`? Is 30 days the right default for docs with no `touches`?
+- [ ] Should `/notestradamus:init` also offer a pre-commit hook for `notestradamus check`?
 - [ ] Should proposed aliases be added quietly, or shown for approval each time?
 - [x] Which other agents need to read these docs (Cursor, Copilot, Codex)? That decides whether the pointer goes in CLAUDE.md, AGENTS.md or both. Resolved: both.
 - [x] One skill installed per person across all repos, or a copy checked into each repo? Resolved: one install per person, as a Claude Code plugin.
