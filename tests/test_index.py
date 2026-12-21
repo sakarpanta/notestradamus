@@ -1,7 +1,7 @@
 import unittest
 
 from notestradamus.docs import load
-from notestradamus.index import render
+from notestradamus.index import is_generated, render
 
 from .helpers import doc, make_repo, write
 
@@ -33,6 +33,11 @@ class IndexTests(unittest.TestCase):
         write(self.repo, "docs/plans/loose-notes.md", "# Some notes\n")
         self.assertNotIn("loose-notes", render(load(self.docs)))
 
+    def test_is_generated_knows_its_own_header(self):
+        self.assertTrue(is_generated(render([])))
+        self.assertFalse(is_generated("# Welcome\n\nOur docs site.\n"))
+        self.assertFalse(is_generated("# Docs index\n\nWritten by hand.\n"))
+        self.assertFalse(is_generated(""))
 
 if __name__ == "__main__":
     unittest.main()
