@@ -1,10 +1,11 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from notestradamus import hooks
-from notestradamus.hooks import CAP, docs_folder, index_context
+from notestradamus.hooks import CAP, docs_folder, index_context, post_write
 from notestradamus.scaffold import scaffold
 
 from .helpers import doc, git, make_repo, write
@@ -85,6 +86,89 @@ class IndexContextTests(HookCase):
         for payload in ({}, {"cwd": 5}, {"cwd": ""}):
             self.assertIsNone(index_context(payload))
 
+
+class PostWriteTests(HookCase):
+    def wrote(self, path, cwd=None, tool="Write"):
+        return {"cwd": str(cwd or self.repo), "hook_event_name": "PostToolUse", "tool_name": tool,
+                "tool_input": {"file_path": str(path)}}
+
+    def index(self):
+        return (self.folder / "INDEX.md").read_text(encoding="utf-8")
+
+    def test_new_valid_doc_rebuilds_the_index_and_says_so_once(self):
+        self.set_up_docs()
+        path = write(self.repo, "docs/explainers/retry-flow.md", doc())
+        self.assertEqual(post_write(self.wrote(path)),
+                         f"Notestradamus: rebuilt {self.folder}/INDEX.md to match the docs.")
+        self.assertIn("(explainers/retry-flow.md)", self.index())
+        self.assertIsNone(post_write(self.wrote(path, tool="Edit")))
+
+    def test_doc_without_front_matter_is_reported_with_how_to_fix_it(self):
+        self.set_up_docs("retry-flow")
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
+        self.assertEqual(post_write(self.wrote(path)), (
+            f"Notestradamus: {path} isn't a valid doc yet: no front matter. Fix its front matter now. "
+            f"Every doc in {self.folder} needs title, type (explainer, investigation, plan, decision or status), "
+            "summary and status (draft, current, outdated or archived); "
+            f"{self.folder}/_templates/ has a template for each type."))
+
+    def test_each_problem_is_listed(self):
+        self.set_up_docs()
+        text = doc().replace("status: current", "status: done").replace("summary: How retry flow works.\n", "")
+        path = write(self.repo, "docs/explainers/retry-flow.md", text)
+        message = post_write(self.wrote(path))
+        self.assertIn("rebuilt", message.splitlines()[0])
+        self.assertIn("isn't a valid doc yet: missing 'summary'; unknown status 'done'.", message.splitlines()[1])
+
+    def test_silent_and_no_rebuild_for_files_that_are_not_docs(self):
+        self.set_up_docs()
+        write(self.repo, "docs/explainers/retry-flow.md", doc())  # index is now out of date
+        before = self.index()
+        for rel in ("docs/INDEX.md", "docs/GLOSSARY.md", "docs/_templates/explainer.md",
+                    "docs/explainers/data.json", "README.md", "src/retry.py"):
+            path = self.repo / rel
+            if not path.exists():
+                write(self.repo, rel, "x\n")
+            self.assertIsNone(post_write(self.wrote(path)), rel)
+        self.assertEqual(self.index(), before)
+
+    def test_silent_and_writes_nothing_where_notestradamus_was_not_set_up(self):
+        path = write(self.repo, "docs/guide.md", "# Guide\n")
+        self.assertIsNone(post_write(self.wrote(path)))
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["guide.md"])
+        hand = write(self.repo, "docs/INDEX.md", "# Docs index\n\n- [Guide](guide.md)\n")
+        self.assertIsNone(post_write(self.wrote(path)))
+        self.assertEqual(hand.read_text(encoding="utf-8"), "# Docs index\n\n- [Guide](guide.md)\n")
+
+    def test_private_notes_doc_is_checked(self):
+        with tempfile.TemporaryDirectory() as notes:
+            notes = Path(notes).resolve()
+            scaffold(notes)
+            git(self.repo, "config", "notestradamus.docs", str(notes))
+            path = write(notes, "explainers/notes.md", "# Notes\n")
+            self.assertIn("isn't a valid doc yet: no front matter.", post_write(self.wrote(path)))
+
+    def test_doc_in_another_set_up_repo_is_checked(self):
+        self.set_up_docs()
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
+        with tempfile.TemporaryDirectory() as elsewhere:
+            self.assertIn("isn't a valid doc yet", post_write(self.wrote(path, cwd=elsewhere)))
+
+    def test_path_through_a_symlink_is_recognised(self):
+        self.set_up_docs()
+        path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
+        with tempfile.TemporaryDirectory() as other:
+            link = Path(other) / "link"
+            os.symlink(self.repo, link)
+            via_link = link / "docs" / "explainers" / "notes.md"
+            self.assertIn("isn't a valid doc yet", post_write(self.wrote(via_link, cwd=link)))
+
+    def test_payload_without_a_usable_file_path_is_silent(self):
+        self.set_up_docs()
+        for payload in ({}, {"cwd": str(self.repo)}, {"cwd": str(self.repo), "tool_input": None},
+                        {"cwd": str(self.repo), "tool_input": {"file_path": 5}},
+                        {"cwd": str(self.repo), "tool_input": {"file_path": "notes.md"}}):
+            self.assertIsNone(post_write(payload))
 
 if __name__ == "__main__":
     unittest.main()

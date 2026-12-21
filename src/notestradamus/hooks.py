@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .index import is_generated
+from .docs import TYPES, STATUSES, is_doc, load
+from .index import is_generated, render
 from .location import resolve, toplevel
 
 CAP = 4000  # characters of index loaded whole, about 1,000 tokens
@@ -43,3 +44,45 @@ def index_context(payload: dict) -> str | None:
                 "Before searching code to learn how something works, open the docs below that match.\n\n" + text)
     return (f"Notestradamus: this repo's working docs are indexed at {index_path} ({count} docs). "
             "Before searching code to learn how something works, read it and open the docs that match.")
+
+
+def _or(words) -> str:
+    return ", ".join(words[:-1]) + " or " + words[-1]
+
+
+def post_write(payload: dict) -> str | None:
+    """After the agent writes a file: when it's a doc in a set-up docs folder,
+    rebuild INDEX.md if it no longer matches, and report broken front matter."""
+    tool_input = payload.get("tool_input")
+    file = tool_input.get("file_path") if isinstance(tool_input, dict) else None
+    if not isinstance(file, str) or not file.lower().endswith(".md") or not Path(file).is_absolute():
+        return None
+    written = Path(file)
+    starts = [Path(c) for c in (payload.get("cwd"),) if isinstance(c, str) and c] + [written.parent]
+    for start in starts:
+        folder = docs_folder(start)
+        if folder is None:
+            continue
+        try:
+            rel = written.resolve().relative_to(folder.resolve())
+        except ValueError:
+            continue
+        break
+    else:
+        return None
+    if not is_doc(rel):
+        return None
+    lines = []
+    docs = load(folder)
+    index_path = folder / "INDEX.md"
+    new = render(docs)
+    if new != index_path.read_text(encoding="utf-8"):
+        index_path.write_text(new, encoding="utf-8")
+        lines.append(f"Notestradamus: rebuilt {index_path} to match the docs.")
+    problems = next((d.problems() for d in docs if d.path == rel), [])
+    if problems:
+        lines.append(
+            f"Notestradamus: {file} isn't a valid doc yet: {'; '.join(problems)}. Fix its front matter now. "
+            f"Every doc in {folder} needs title, type ({_or(TYPES)}), summary and status ({_or(STATUSES)}); "
+            f"{folder}/_templates/ has a template for each type.")
+    return "\n".join(lines) or None
