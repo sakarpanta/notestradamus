@@ -126,7 +126,11 @@ class FooterTests(unittest.TestCase):
         with self.assertRaisesRegex(FrontMatterError, "line 8: 'aliases'"):
             split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [a: b]\n-->\n")
 
-    def test_block_that_is_not_last_is_body(self):
+    def test_text_after_the_footer_is_an_error(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' footer must end the file"):
+            split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [a]\n-->\n\n## Added later\n")
+
+    def test_block_inside_a_code_fence_is_body(self):
         text = self.TOP + "Example:\n\n```\n<!-- notestradamus\naliases: [a]\n-->\n```\n\nMore text.\n"
         meta, body = split(text)
         self.assertNotIn("aliases", meta)

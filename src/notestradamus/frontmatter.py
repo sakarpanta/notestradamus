@@ -51,16 +51,23 @@ def _last_content(lines: list[str]) -> int:
 
 def _footer_start(lines: list[str], after: int) -> int | None:
     """Index of the line that opens the footer, or None when the doc has none.
-    Only a block that ends the file is the footer, so an example of one inside
-    the body stays body text."""
-    opens = [i for i in range(after, len(lines)) if lines[i].strip() == FOOTER_OPEN]
-    if not opens:
+    A block inside a code fence is an example, so it stays body text."""
+    start, fenced = None, False
+    for i in range(after, len(lines)):
+        stripped = lines[i].strip()
+        if stripped.startswith(("```", "~~~")):
+            fenced = not fenced
+        elif stripped == FOOTER_OPEN and not fenced:
+            start = i
+            break
+    if start is None:
         return None
-    start = opens[-1]
     closes = [i for i in range(start + 1, len(lines)) if lines[i].strip() == FOOTER_CLOSE]
     if not closes:
         raise FrontMatterError(f"line {start + 1}: the '{FOOTER_OPEN}' footer never closes; end it with a '{FOOTER_CLOSE}' line")
-    return start if closes[0] == _last_content(lines) else None
+    if closes[0] != _last_content(lines):
+        raise FrontMatterError(f"line {start + 1}: the '{FOOTER_OPEN}' footer must end the file; move the text after it above it")
+    return start
 
 
 def _unquoted(value: str, in_list: bool = False):

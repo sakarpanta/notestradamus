@@ -106,7 +106,7 @@ related:                   # other docs, by path under docs/
 - The footer is an HTML comment that opens with a `<!-- notestradamus` line and closes with a `-->` line. It holds fields in the same syntax as the front matter, and the tool reads the two as one set.
 - Why two places: GitHub and VS Code's preview show front matter as a table above the doc. With ten aliases and a dozen touched paths in it, that table filled the first screen of every doc. Both hide an HTML comment, so the page now opens with four short rows that a reader wants (title, type, summary, status), and the lists only the tool reads stay out of sight.
 - Any field may sit in either place, so a doc that keeps everything in its front matter is still valid. A field in both places is an error. A footer on its own, with no front matter, doesn't count.
-- Only a block that ends the file is the footer. An example of one in the middle of a doc is body text.
+- The footer must end the file. Text after it is an error, so a section added at the end can't quietly drop the doc's aliases from the index. A block inside a code fence is an example and stays body text.
 - `summary` is one sentence and becomes the doc's line in the index.
 - `touches` holds repo-relative paths, with folders ending in `/`. `find` uses it to show whether that code has changed since the doc did, and `check` flags a path that no longer exists.
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
