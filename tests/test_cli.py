@@ -4,7 +4,6 @@ import tempfile
 import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import date
 from pathlib import Path
 
 from notestradamus.cli import main
@@ -40,9 +39,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.run_cli("check")[0], 0)
         write(self.repo, "src/retry.py", "x = 2\n")
         commit(self.repo)
+        self.assertEqual(self.run_cli("check")[0], 0)  # changed code is no longer a finding
+        (self.repo / "src" / "retry.py").unlink()
         code, out = self.run_cli("check")
         self.assertEqual(code, 1)
-        self.assertIn("docs/explainers/retry.md: touched code changed", out)
+        self.assertIn("docs/explainers/retry.md: touched path no longer exists: src/retry.py", out)
+
+    def test_check_has_no_max_age_option(self):
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            main(["--repo", str(self.repo), "check", "--max-age", "30"])
 
     def test_find_prints_matches_and_reasons(self):
         code, out = self.run_cli("find", "how", "does", "retry", "work")
@@ -95,6 +100,38 @@ class CliTests(unittest.TestCase):
         git(self.repo, "config", "notestradamus.docs", str(folder))
         self.assertEqual(self.run_cli("where"), (0, f"{folder} (from git config notestradamus.docs)\n"))
 
+    def test_find_shows_commits_to_the_touched_files_since_the_doc_changed(self):
+        self.assertNotIn("since this doc last changed", self.run_cli("find", "retry")[1])
+        self.assertEqual(json.loads(self.run_cli("find", "retry", "--json")[1])[0]["changed_since"], 0)
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo)
+        code, out = self.run_cli("find", "retry")
+        self.assertEqual(code, 0)
+        self.assertIn("\n  1 commit to the touched files since this doc last changed; confirm against the code\n", out)
+        self.assertEqual(json.loads(self.run_cli("find", "retry", "--json")[1])[0]["changed_since"], 1)
+
+    def test_find_leaves_the_count_out_for_a_plan(self):
+        write(self.repo, "docs/plans/retry-plan.md", doc("Retry plan", "plan", touches=["src/retry.py"]))
+        commit(self.repo)
+        write(self.repo, "src/retry.py", "x = 2\n")
+        commit(self.repo)
+        data = json.loads(self.run_cli("find", "plan", "--json")[1])
+        self.assertEqual([r["doc"] for r in data], ["docs/plans/retry-plan.md"])
+        self.assertNotIn("changed_since", data[0])
+        self.assertNotIn("since this doc last changed", self.run_cli("find", "plan")[1])
+
+    def test_find_works_without_git_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = Path(tmp)
+            write(plain, "src/retry.py", "x = 1\n")
+            write(plain, "docs/explainers/retry.md", doc(touches=["src/retry.py"]))
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = main(["--repo", str(plain), "find", "retry"])
+            self.assertEqual((code, err.getvalue()), (0, ""))
+            self.assertIn("docs/explainers/retry.md", out.getvalue())
+            self.assertNotIn("since this doc last changed", out.getvalue())
+
     def test_where_reports_a_missing_folder(self):
         git(self.repo, "config", "notestradamus.docs", "/no/such/notes")
         code, out = self.run_cli("where")
@@ -132,6 +169,41 @@ class CliTests(unittest.TestCase):
         self.assertIn("kept docs/INDEX.md", out)
         self.assertNotIn("created", out)
 
+    def test_init_front_matter_writes_templates_with_front_matter(self):
+        code, out = self.run_cli("init", "--front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertIn("created docs/_templates/plan.md", out)
+        self.assertTrue((self.repo / "docs/_templates/plan.md").read_text(encoding="utf-8").startswith("---\n"))
+        (self.repo / "docs/_templates/plan.md").unlink()
+        self.run_cli("init")
+        self.assertTrue((self.repo / "docs/_templates/plan.md").read_text(encoding="utf-8").startswith("---\n"))
+
+    def test_init_front_matter_works_with_private_and_can_be_undone(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        plan = Path(outside.name).resolve() / "notes" / "_templates" / "plan.md"
+        code, out = self.run_cli("init", "--private", str(plan.parent.parent), "--front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(plan.read_text(encoding="utf-8").startswith("---\n"))
+        code, out = self.run_cli("init", "--no-front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"updated {plan}", out)
+        self.assertTrue(plan.read_text(encoding="utf-8").startswith("# Title"))
+
+    def test_index_check_accepts_the_header_of_an_earlier_version(self):
+        self.run_cli("index")
+        index = self.repo / "docs" / "INDEX.md"
+        index.write_text(index.read_text(encoding="utf-8").replace("doc's details;", "doc's front matter;"), encoding="utf-8")
+        self.assertIn("front matter", index.read_text(encoding="utf-8"))
+        self.assertEqual(self.run_cli("index", "--check")[0], 0)
+
+    def test_init_front_matter_reports_switched_templates(self):
+        self.run_cli("init")
+        code, out = self.run_cli("init", "--front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertIn("updated docs/_templates/plan.md", out)
+        self.assertIn("kept docs/INDEX.md", out)
+
     def test_init_private_then_where(self):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
@@ -158,7 +230,7 @@ class CliTests(unittest.TestCase):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)
         folder = Path(outside.name).resolve()
-        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"], last_checked=date.today().isoformat()))
+        write(folder, "explainers/retry.md", doc(touches=["src/retry.py"]))
         git(self.repo, "config", "notestradamus.docs", str(folder))
         (self.repo / "src" / "sub").mkdir()
         out, err = io.StringIO(), io.StringIO()

@@ -8,10 +8,12 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .changed import changed_since, line
 from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
-from .index import render
+from .hooks import run
+from .index import is_current, rebuild, render
 from .location import resolve, show, toplevel
 from .scaffold import private_folder, scaffold, set_private
 
@@ -26,11 +28,13 @@ def _args(argv):
     ini = sub.add_parser("init", help="set up the docs folder: INDEX.md, GLOSSARY.md and _templates/")
     ini.add_argument("--private", metavar="FOLDER",
                      help="keep private notes in FOLDER, outside the repo, saved in this clone's git settings")
+    ini.add_argument("--front-matter", action=argparse.BooleanOptionalAction,
+                     help="write templates with YAML front matter at the top, for tools that read it, such as Obsidian;"
+                          " --no-front-matter goes back to the hidden block at the end")
     sub.add_parser("where", help="print the docs folder in use and where that choice came from")
-    idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
+    idx = sub.add_parser("index", help="rebuild docs/INDEX.md from each doc's details")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
-    chk = sub.add_parser("check", help="list docs that may be stale or malformed")
-    chk.add_argument("--max-age", type=int, default=30, help="days before a doc with no touches is flagged")
+    chk = sub.add_parser("check", help="list docs that are malformed or point at code that's gone")
     chk.add_argument("--json", action="store_true", help="print findings as JSON")
     fnd = sub.add_parser("find", help="list the docs that best match a question")
     fnd.add_argument("words", nargs="+", help="the question or search words")
@@ -54,6 +58,7 @@ def _positive(value: str) -> int:
 def _find(args, docs, docs_dir, repo) -> int:
     query = " ".join(args.words)
     results = find(docs, query, load_glossary(docs_dir / "GLOSSARY.md"), include_archived=args.all)[: args.limit]
+    counts = [changed_since(repo, r.doc, docs_dir) for r in results]
     if args.json:
         print(json.dumps([{
             "doc": show(docs_dir / r.doc.path, repo),
@@ -61,14 +66,17 @@ def _find(args, docs, docs_dir, repo) -> int:
             "status": r.doc.meta.get("status"),
             "score": r.score,
             "matches": [{"term": h.term.text, "field": h.field, "via": h.term.via} for h in r.hits],
-        } for r in results], indent=2))
+            **({} if count is None else {"changed_since": count}),
+        } for r, count in zip(results, counts)], indent=2))
     elif not results:
         print(f"no docs match '{query}'", file=sys.stderr)
-    for r in [] if args.json else results:
+    for r, count in [] if args.json else zip(results, counts):
         status = r.doc.meta.get("status")
         warning = " — outdated, don't rely on it" if status == "outdated" else ""
         print(f"{show(docs_dir / r.doc.path, repo)}: {r.doc.title} ({status}, score {r.score:g}){warning}")
         print("  " + "; ".join(describe(h) for h in r.hits))
+        if line(count):
+            print("  " + line(count))
     return 0 if results else 1
 
 
@@ -79,19 +87,26 @@ def _init(args, repo) -> int:
     try:
         if args.private:
             folder = private_folder(repo, args.private)
-            entries = scaffold(folder)
+            entries = scaffold(folder, args.front_matter)
             set_private(repo, str(folder))  # saved only once the folder is set up
         else:
-            entries = scaffold(resolve(repo, args.docs).path)
+            entries = scaffold(resolve(repo, args.docs).path, args.front_matter)
     except (ValueError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 2
-    for path, created in entries:
-        print(f"{'created' if created else 'kept'} {show(path, repo)}")
+    for path, state in entries:
+        print(f"{state} {show(path, repo)}")
     return 0
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["hook"]:  # run by Claude Code's hooks: always exit 0, print only the reply
+        # Read bytes, so the payload is decoded as UTF-8 whatever the locale, as on Windows.
+        reply = run(argv[1] if len(argv) > 1 else "", getattr(sys.stdin, "buffer", sys.stdin))
+        if reply:
+            print(reply)
+        return 0
     args = _args(argv)
     repo = toplevel(args.repo.resolve())
     if args.command == "init":
@@ -110,29 +125,28 @@ def main(argv=None) -> int:
 
     if args.command == "index":
         index_path = docs_dir / "INDEX.md"
-        new = render(docs)
-        old = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
         if args.check:
-            if new != old:
+            old = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
+            if not is_current(old, render(docs)):
                 print("INDEX.md is out of date; run `notestradamus index`", file=sys.stderr)
                 return 1
             print("INDEX.md is up to date")
             return 0
-        index_path.write_text(new, encoding="utf-8")
+        _, docs = rebuild(docs_dir, docs)
         print(f"wrote {show(index_path, repo)} with {sum(1 for d in docs if not d.error)} docs")
         return 0
 
     if args.command == "find":
         return _find(args, docs, docs_dir, repo)
 
-    findings = check(repo, docs, max_age_days=args.max_age, docs_dir=docs_dir)
+    findings = check(repo, docs)
     if args.json:
         print(json.dumps([{"doc": show(docs_dir / f.doc, repo), "reason": f.reason} for f in findings], indent=2))
     elif findings:
         for f in findings:
             print(f"{show(docs_dir / f.doc, repo)}: {f.reason}")
     else:
-        print(f"all {len(docs)} docs look current")
+        print(f"all {len(docs)} docs are valid")
     return 1 if findings else 0
 
 

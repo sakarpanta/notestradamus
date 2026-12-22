@@ -1,6 +1,6 @@
 {
   "name": "notestradamus",
-  "description": "Notestradamus: findable, staleness-checked working docs for codebases.",
+  "description": "Notestradamus: findable working docs for codebases.",
   "owner": {
     "name": "Sakar Panta"
   },
@@ -8,7 +8,7 @@
     {
       "name": "notestradamus",
       "source": "./",
-      "description": "Organizes the docs you and your agents write in a codebase, so agents can find them by any name and know when they go stale."
+      "description": "Organizes the docs you and your agents write in a codebase, so agents can find them by any name and see when the code they describe has changed."
     }
   ]
 }

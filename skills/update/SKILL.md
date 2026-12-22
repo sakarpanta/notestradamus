@@ -7,4 +7,4 @@ argument-hint: "<doc>"
 
 Call the Skill tool with "notestradamus:notestradamus", then follow its "Updating a doc" section for: $ARGUMENTS
 
-If no doc was named, run `nd check` and ask which flagged doc to update.
+If no doc was named, ask which one. To suggest some, run `nd find` on the topic in hand and offer the results that show commits to their touched files since the doc last changed.

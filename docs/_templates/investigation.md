@@ -1,16 +1,3 @@
----
-title:
-type: investigation
-summary:
-aliases: []
-touches: []
-related: []
-ticket:
-outcome:
-status: draft
-last_checked:
----
-
 # Title
 
 ## Symptoms
@@ -20,3 +7,15 @@ last_checked:
 ## Root cause
 
 ## Fix and follow-ups
+
+<!-- notestradamus
+title:
+type: investigation
+summary:
+status: draft
+aliases: []
+touches: []
+related: []
+ticket:
+outcome:
+-->

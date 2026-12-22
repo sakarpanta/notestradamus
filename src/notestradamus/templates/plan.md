@@ -1,15 +1,3 @@
----
-title:
-type: plan
-summary:
-aliases: []
-touches: []
-related: []
-outcome:
-status: draft
-last_checked:
----
-
 # Title
 
 ## Goal
@@ -19,3 +7,14 @@ last_checked:
 ## Steps
 
 ## Risks and open questions
+
+<!-- notestradamus
+title:
+type: plan
+summary:
+status: draft
+aliases: []
+touches: []
+related: []
+outcome:
+-->

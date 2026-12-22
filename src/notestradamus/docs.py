@@ -1,4 +1,4 @@
-"""Loading docs and their front matter from a repo's docs folder."""
+"""Loading docs and their details from a repo's docs folder."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class Doc:
 
     def list_field(self, name: str) -> list[str]:
         value = self.meta.get(name) or []
-        return [v for v in (value if isinstance(value, list) else [value]) if v]
+        return [str(v) for v in (value if isinstance(value, list) else [value]) if v]
 
     def problems(self) -> list[str]:
         if self.error:
@@ -39,23 +39,32 @@ class Doc:
         return found
 
 
+def is_doc(rel: Path) -> bool:
+    """Whether a path relative to the docs folder is a doc: a markdown file other
+    than the index and glossary at the top, outside any folder starting with ``_``."""
+    if rel.suffix != ".md" or (rel.name in SKIP and rel.parent == Path(".")):
+        return False
+    return not any(part.startswith("_") for part in rel.parts[:-1])
+
+
 def load(docs_dir: Path) -> list[Doc]:
     """Read every markdown doc under ``docs_dir``, skipping the index, glossary
     and anything in a folder that starts with ``_`` (such as ``_templates``)."""
     docs = []
     for path in sorted(docs_dir.rglob("*.md")):
         rel = path.relative_to(docs_dir)
-        if rel.name in SKIP and rel.parent == Path("."):
-            continue
-        if any(part.startswith("_") for part in rel.parts[:-1]):
+        if not is_doc(rel):
             continue
         try:
             meta, body = split(path.read_text(encoding="utf-8"))
         except FrontMatterError as exc:
-            docs.append(Doc(rel, {}, f"bad front matter: {exc}"))
+            docs.append(Doc(rel, {}, f"bad details: {exc}"))
+            continue
+        except UnicodeDecodeError:
+            docs.append(Doc(rel, {}, "not UTF-8; save it as UTF-8"))
             continue
         if meta is None:
-            docs.append(Doc(rel, {}, "no front matter"))
+            docs.append(Doc(rel, {}, "no details"))
         else:
             docs.append(Doc(rel, meta, body=body))
     return docs

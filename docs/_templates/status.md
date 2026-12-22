@@ -1,15 +1,3 @@
----
-title:
-type: status
-summary:
-aliases: []
-touches: []
-related: []
-outcome:
-status: draft
-last_checked:
----
-
 # Title
 
 ## Where it stands
@@ -19,3 +7,14 @@ last_checked:
 ## Next
 
 ## Blocked on
+
+<!-- notestradamus
+title:
+type: status
+summary:
+status: draft
+aliases: []
+touches: []
+related: []
+outcome:
+-->

@@ -1,16 +1,3 @@
----
-title:
-type: decision
-summary:
-aliases: []
-touches: []
-related: []
-supersedes: []
-superseded_by: []
-status: draft
-last_checked:
----
-
 # Title
 
 ## Context
@@ -20,3 +7,15 @@ last_checked:
 ## Decision
 
 ## Consequences
+
+<!-- notestradamus
+title:
+type: decision
+summary:
+status: draft
+aliases: []
+touches: []
+related: []
+supersedes: []
+superseded_by: []
+-->

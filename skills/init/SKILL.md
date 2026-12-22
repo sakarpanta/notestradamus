@@ -7,4 +7,4 @@ argument-hint: "[private <folder>]"
 
 Call the Skill tool with "notestradamus:notestradamus", then follow its "Setting up a repo" section for: $ARGUMENTS
 
-If no arguments were given, ask whether the docs are shared in the repo or private notes.
+Ask only what the arguments leave open in step 1: `private <folder>` answers both questions, `private` alone still needs the folder.

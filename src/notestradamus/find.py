@@ -104,7 +104,7 @@ def _hits(doc: Doc, term: Term) -> list[Hit]:
 
 def find(docs: list[Doc], query: str, glossary: list[list[str]], include_archived: bool = False) -> list[Result]:
     """Score every doc against the query, best first, then by path. Docs that
-    score nothing, have broken front matter or are archived (unless asked) are left out."""
+    score nothing, have broken details or are archived (unless asked) are left out."""
     query_terms = terms(query, glossary)
     results = []
     for doc in docs:

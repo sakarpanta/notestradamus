@@ -15,8 +15,6 @@ jobs:
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -24,5 +22,5 @@ jobs:
         run: PYTHONPATH=src python -m unittest discover -s tests -t . -v
       - name: Index is up to date
         run: PYTHONPATH=src python -m notestradamus index --check
-      - name: Docs are current
-        run: PYTHONPATH=src python -m notestradamus check --max-age 90
+      - name: Docs are valid
+        run: PYTHONPATH=src python -m notestradamus check

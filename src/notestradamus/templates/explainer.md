@@ -1,14 +1,3 @@
----
-title:
-type: explainer
-summary:
-aliases: []
-touches: []
-related: []
-status: draft
-last_checked:
----
-
 # Title
 
 ## What it does
@@ -18,3 +7,13 @@ last_checked:
 ## Where the code lives
 
 ## Gotchas
+
+<!-- notestradamus
+title:
+type: explainer
+summary:
+status: draft
+aliases: []
+touches: []
+related: []
+-->
