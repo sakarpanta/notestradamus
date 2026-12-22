@@ -54,7 +54,8 @@ def _content(template: str) -> tuple[list[str], str]:
         details, _, body = template[len(FENCE) + 1 :].partition(f"\n{FENCE}\n")
     else:
         body, _, block = template.partition(f"\n{BLOCK_OPEN}\n")
-        details = block.rsplit(BLOCK_CLOSE, 1)[0]
+        details, _, after = block.rpartition(BLOCK_CLOSE)
+        body += after  # text someone added below the block is an edit too
     return sorted(l for l in details.splitlines() if l not in ("", "last_checked:")), body.strip()
 
 

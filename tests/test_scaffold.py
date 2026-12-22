@@ -81,6 +81,14 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual(dict(scaffold(self.docs, front_matter=True))[path], "kept")
         self.assertEqual(path.read_text(encoding="utf-8"), mine)
 
+    def test_text_added_after_the_block_counts_as_an_edit(self):
+        scaffold(self.docs)
+        path = self.docs / "_templates/plan.md"
+        mine = path.read_text(encoding="utf-8") + "\n## Team rollout checklist\n"
+        path.write_text(mine, encoding="utf-8")
+        self.assertEqual(dict(scaffold(self.docs, front_matter=True))[path], "kept")
+        self.assertEqual(path.read_text(encoding="utf-8"), mine)
+
     def test_one_odd_template_does_not_change_the_form(self):
         scaffold(self.docs)
         write(self.docs, "_templates/README.md", "---\nabout: templates\n---\n")
