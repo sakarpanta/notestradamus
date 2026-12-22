@@ -18,6 +18,7 @@ import re
 FENCE = "---"
 BLOCK_OPEN = "<!-- notestradamus"
 BLOCK_CLOSE = "-->"
+_LIST_MARKERS = re.compile(r"^ {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4})+(?=`{3}|~{3})")
 _CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _NEAR_MISS = re.compile(r"^ {0,3}<!--\s*notestradamus\b", re.IGNORECASE)
 _MULTILINE = re.compile(r"^[|>][+-]?$")
@@ -59,17 +60,26 @@ def _is(line: str, marker: str) -> bool:
 
 def _outside_fences(lines: list[str], after: int):
     """Yield ``(index, line)`` for lines outside code fences. As in CommonMark, a
-    fence closes on a bare run of its own character at least as long as the one that opened it."""
-    fence = None
+    fence closes on a bare run of its own character at least as long as the one
+    that opened it. One that opens on a list item's first line also ends with
+    the item, at the first line that isn't indented to the item's text."""
+    fence, indent = None, 0
     for i in range(after, len(lines)):
-        match = _CODE_FENCE.match(lines[i])
+        line = lines[i]
+        if fence and line.strip() and line[:indent].strip():
+            fence = None
         if fence:
+            match = _CODE_FENCE.match(line[indent:])
             if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and not match[2].strip():
                 fence = None
-        elif match and not (match[1][0] == "`" and "`" in match[2]):
+            continue
+        markers = _LIST_MARKERS.match(line)
+        indent = markers.end() if markers else 0
+        match = _CODE_FENCE.match(line[indent:])
+        if match and not (match[1][0] == "`" and "`" in match[2]):
             fence = match[1]
         else:
-            yield i, lines[i]
+            yield i, line
 
 
 def _block_start(lines: list[str], after: int) -> int | None:

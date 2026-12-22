@@ -13,7 +13,7 @@ from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
 from .hooks import run
-from .index import is_current, render
+from .index import is_current, rebuild, render
 from .location import resolve, show, toplevel
 from .scaffold import private_folder, scaffold, set_private
 
@@ -125,15 +125,14 @@ def main(argv=None) -> int:
 
     if args.command == "index":
         index_path = docs_dir / "INDEX.md"
-        new = render(docs)
-        old = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
         if args.check:
-            if not is_current(old, new):
+            old = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
+            if not is_current(old, render(docs)):
                 print("INDEX.md is out of date; run `notestradamus index`", file=sys.stderr)
                 return 1
             print("INDEX.md is up to date")
             return 0
-        index_path.write_text(new, encoding="utf-8")
+        _, docs = rebuild(docs_dir, docs)
         print(f"wrote {show(index_path, repo)} with {sum(1 for d in docs if not d.error)} docs")
         return 0
 

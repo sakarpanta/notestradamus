@@ -54,14 +54,14 @@ def _since_time(repo: Path, when: datetime, paths: list[str]) -> list[str]:
     fast-forward, rebase or checkout. When the reflog starts after ``when``,
     git gives its first entry, and everything after that arrived later anyway."""
     since = when.isoformat(timespec="seconds")
-    commits: list[str] = []
+    commits: dict[str, None] = {}  # a dict drops repeats without a scan of the list each time
     ranges = [["--first-parent", f"--since={since}"], [f"--since={since}"]]
     then = _git(repo, "rev-parse", "--verify", "-q", f"HEAD@{{{since}}}").stdout.strip()
     if then:
         ranges.append([f"{then}..HEAD"])
     for extra in ranges:
-        commits += [c for c in _log(repo, *extra, "--", *paths) if c not in commits]
-    return commits
+        commits.update(dict.fromkeys(_log(repo, *extra, "--", *paths)))
+    return list(commits)
 
 
 def changed_since(repo: Path, doc: Doc, docs_dir: Path) -> int | None:

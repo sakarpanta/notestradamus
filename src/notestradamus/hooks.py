@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from .docs import TYPES, STATUSES, is_doc, load
-from .index import is_generated, render
+from .index import is_generated, rebuild
 from .location import resolve, toplevel
 
 CAP = 4000  # characters of index loaded whole, about 1,000 tokens
@@ -77,13 +77,11 @@ def post_write(payload: dict) -> str | None:
     docs = load(folder)
     problems = next((d.problems() for d in docs if d.path == rel), [])
     index_path = folder / "INDEX.md"
-    new = render(docs)
     try:
-        if new != index_path.read_text(encoding="utf-8"):
-            index_path.write_text(new, encoding="utf-8")
+        if rebuild(folder, docs)[0]:
             lines.append(f"Notestradamus: rebuilt {index_path} to match the docs.")
-    except OSError:
-        pass  # a read-only index stays as it is; the report on the doc still goes out
+    except Exception:
+        pass  # whatever stops the rebuild, such as a read-only index, the report on the doc still goes out
     if problems:
         lines.append(
             f"Notestradamus: {file} isn't a valid doc yet: {'; '.join(problems)}. Fix its details now. "

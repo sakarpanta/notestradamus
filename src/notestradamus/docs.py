@@ -26,7 +26,7 @@ class Doc:
 
     def list_field(self, name: str) -> list[str]:
         value = self.meta.get(name) or []
-        return [v for v in (value if isinstance(value, list) else [value]) if v]
+        return [str(v) for v in (value if isinstance(value, list) else [value]) if v]
 
     def problems(self) -> list[str]:
         if self.error:

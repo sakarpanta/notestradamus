@@ -150,6 +150,20 @@ class DetailsBlockTests(unittest.TestCase):
                     self.assertEqual(meta, {"title": "T", "aliases": ["a"]})
                     self.assertEqual(rest, ("# T\n\n" + body).rstrip())
 
+    def test_example_in_a_list_item_fence_is_body(self):
+        example = "<!-- notestradamus\ntitle: X\n-->"
+        for marker in ("- ", "1. ", "- - "):
+            pad = " " * len(marker)
+            fenced = "\n".join(pad + l for l in example.split("\n"))
+            for after in (f"\n{pad}~~~\n", "\n\nThe list item ended, and its fence with it.\n"):
+                with self.subTest(marker, after=after):
+                    meta, _ = split(f"# T\n\n{marker}~~~md\n{fenced}{after}{self.BLOCK}")
+                    self.assertEqual(meta["title"], "T")
+
+    def test_block_after_a_list_item_whose_fence_never_closed_is_still_checked(self):
+        with self.assertRaisesRegex(FrontMatterError, "must end the file"):
+            split("# T\n\n- ~~~\n  code\n" + self.BLOCK + "\nmore\n")
+
     def test_second_block_outside_a_fence_is_an_error(self):
         with self.assertRaisesRegex(FrontMatterError, "line 3: .* must end the file"):
             split("# T\n" + self.BLOCK + self.BLOCK)

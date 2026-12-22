@@ -35,7 +35,7 @@ def scaffold(docs_dir: Path, front_matter: bool | None = None) -> list[tuple[Pat
         if not path.exists():
             state = "created"
         elif (front_matter is not None and path in shipped and current[path] != text
-              and _lines(current[path]) == _lines(shipped[path])):
+              and _content(current[path]) == _content(shipped[path])):
             state = "updated"
         else:
             state = "kept"
@@ -46,11 +46,16 @@ def scaffold(docs_dir: Path, front_matter: bool | None = None) -> list[tuple[Pat
     return entries
 
 
-def _lines(template: str) -> list[str]:
-    """A template's lines without its layout: equal for every form it has shipped
-    in, including the ``last_checked`` field of versions up to 0.2.0, and different once edited."""
-    layout = {"", FENCE, BLOCK_OPEN, BLOCK_CLOSE, "last_checked:"}
-    return sorted(line for line in template.splitlines() if line not in layout)
+def _content(template: str) -> tuple[list[str], str]:
+    """A template's details, in any order, and its body. Equal for every form it
+    has shipped in, including the empty ``last_checked`` field of versions up to
+    0.2.0, and different once someone edits it."""
+    if template.startswith(FENCE + "\n"):
+        details, _, body = template[len(FENCE) + 1 :].partition(f"\n{FENCE}\n")
+    else:
+        body, _, block = template.partition(f"\n{BLOCK_OPEN}\n")
+        details = block.rsplit(BLOCK_CLOSE, 1)[0]
+    return sorted(l for l in details.splitlines() if l not in ("", "last_checked:")), body.strip()
 
 
 def as_front_matter(template: str) -> str:

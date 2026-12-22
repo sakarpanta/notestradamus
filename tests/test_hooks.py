@@ -118,6 +118,11 @@ class PostWriteTests(HookCase):
             "summary and status (draft, current, outdated or archived), "
             f"laid out as the templates in {self.folder}/_templates/ show."))
 
+    def test_a_list_as_the_type_is_reported(self):
+        self.set_up_docs()
+        path = write(self.repo, "docs/explainers/retry-flow.md", doc().replace("type: explainer", "type: [explainer]"))
+        self.assertIn("unknown type", post_write(self.wrote(path)))
+
     def test_each_problem_is_listed(self):
         self.set_up_docs()
         text = doc().replace("status: current", "status: done").replace("summary: How retry flow works.\n", "")

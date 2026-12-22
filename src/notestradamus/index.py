@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from .docs import Doc
+import os
+import shutil
+from pathlib import Path
+
+from .docs import Doc, load
 
 SECTIONS = [
     ("explainer", "Explainers"),
@@ -40,7 +44,7 @@ def render(docs: list[Doc]) -> str:
         if group:
             out.append(f"\n## {heading}\n")
             out.extend(_line(d) for d in group)
-    other = [d for d in active if d.meta.get("type") not in dict(SECTIONS)]
+    other = [d for d in active if d.meta.get("type") not in [t for t, _ in SECTIONS]]
     if other:
         out.append("\n## Other\n")
         out.extend(_line(d) for d in sorted(other, key=lambda d: d.path.as_posix()))
@@ -48,6 +52,46 @@ def render(docs: list[Doc]) -> str:
         out.append("\n## Archived\n")
         out.extend(_line(d) for d in sorted(archived, key=lambda d: d.path.as_posix()))
     return "\n".join(out) + "\n"
+
+
+def rebuild(docs_dir: Path, docs: list[Doc] | None = None) -> tuple[bool, list[Doc]]:
+    """Bring INDEX.md up to date with the folder. Returns whether it was written,
+    and the docs it lists. ``docs`` saves a load when the caller just did one.
+
+    Hooks can run at the same time, and a slow one could write a listing it made
+    before another added a doc. So after each write the folder is read again,
+    and the index written again if it no longer matches: whoever writes last
+    has checked its own work, and no lock is needed."""
+    path = docs_dir / "INDEX.md"
+    docs = load(docs_dir) if docs is None else docs
+    written = False
+    for _ in range(5):  # a folder that keeps changing is left to the next write's hook
+        new = render(docs)
+        try:
+            if path.read_text(encoding="utf-8") == new:
+                break
+        except (FileNotFoundError, UnicodeDecodeError):
+            pass
+        _replace(path, new)
+        written = True
+        docs = load(docs_dir)
+    return written, docs
+
+
+def _replace(path: Path, text: str) -> None:
+    """Write through a temporary file, so nobody reads a half-written index."""
+    path = path.resolve()
+    if path.exists() and not os.access(path, os.W_OK):
+        raise PermissionError(f"{path} is read-only")
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        if path.exists():
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
 
 
 def is_current(old: str, new: str) -> bool:

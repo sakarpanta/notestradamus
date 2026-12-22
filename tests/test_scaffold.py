@@ -71,6 +71,16 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual((self.docs / "_templates/plan.md").read_text(encoding="utf-8"), mine)
         self.assertNotIn("updated", dict(scaffold(self.docs, front_matter=False)).values())
 
+    def test_reordered_sections_count_as_an_edit(self):
+        scaffold(self.docs)
+        path = self.docs / "_templates/explainer.md"
+        text = path.read_text(encoding="utf-8")
+        mine = text.replace("## Gotchas", "## TMP").replace("## What it does", "## Gotchas").replace("## TMP", "## What it does")
+        self.assertNotEqual(mine, text)
+        path.write_text(mine, encoding="utf-8")
+        self.assertEqual(dict(scaffold(self.docs, front_matter=True))[path], "kept")
+        self.assertEqual(path.read_text(encoding="utf-8"), mine)
+
     def test_one_odd_template_does_not_change_the_form(self):
         scaffold(self.docs)
         write(self.docs, "_templates/README.md", "---\nabout: templates\n---\n")
