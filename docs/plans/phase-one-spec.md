@@ -2,15 +2,6 @@
 title: Notestradamus phase one spec
 type: plan
 summary: What phase one of Notestradamus covers, from folder layout and front matter to aliases, search, checks and commands.
-aliases:
-  - spec
-  - design doc
-  - phase 1
-  - mvp scope
-touches:
-  - src/notestradamus/
-  - skills/notestradamus/
-related: []
 status: draft
 ---
 
@@ -84,13 +75,21 @@ Five types cover the docs that come up in coding work. A doc that mixes two type
 
 ## Front matter template
 
-Every doc starts with the same YAML front matter, which the skill fills when it writes or updates the doc.
+Every doc starts with short YAML front matter and ends with a footer, and the skill fills both when it writes or updates the doc.
 
 ```yaml
 ---
 title: Checkout payment retry flow
 type: explainer            # explainer | investigation | plan | decision | status
 summary: How a failed card charge is retried, from the API call to the webhook.
+status: current            # draft | current | outdated | archived
+---
+```
+
+The body follows, and then the footer, as the last thing in the file:
+
+```
+<!-- notestradamus
 aliases:                   # other words someone might search with
   - payment retries
   - charge retry
@@ -101,10 +100,13 @@ touches:                   # files, folders or modules this doc describes
   - src/webhooks/stripe.ts
 related:                   # other docs, by path under docs/
   - decisions/0007-use-idempotency-keys.md
-status: current            # draft | current | outdated | archived
----
+-->
 ```
 
+- The footer is an HTML comment that opens with a `<!-- notestradamus` line and closes with a `-->` line. It holds fields in the same syntax as the front matter, and the tool reads the two as one set.
+- Why two places: GitHub and VS Code's preview show front matter as a table above the doc. With ten aliases and a dozen touched paths in it, that table filled the first screen of every doc. Both hide an HTML comment, so the page now opens with four short rows that a reader wants (title, type, summary, status), and the lists only the tool reads stay out of sight.
+- Any field may sit in either place, so a doc that keeps everything in its front matter is still valid. A field in both places is an error. A footer on its own, with no front matter, doesn't count.
+- Only a block that ends the file is the footer. An example of one in the middle of a doc is body text.
 - `summary` is one sentence and becomes the doc's line in the index.
 - `touches` holds repo-relative paths, with folders ending in `/`. `find` uses it to show whether that code has changed since the doc did, and `check` flags a path that no longer exists.
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
@@ -307,3 +309,15 @@ To keep that path open, phase one keeps `touches` repo-relative and `related` as
 - [ ] Should proposed aliases be added quietly, or shown for approval each time?
 - [x] Which other agents need to read these docs (Cursor, Copilot, Codex)? That decides whether the pointer goes in CLAUDE.md, AGENTS.md or both. Resolved: both.
 - [x] One skill installed per person across all repos, or a copy checked into each repo? Resolved: one install per person, as a Claude Code plugin.
+
+<!-- notestradamus
+aliases:
+  - spec
+  - design doc
+  - phase 1
+  - mvp scope
+touches:
+  - src/notestradamus/
+  - skills/notestradamus/
+related: []
+-->

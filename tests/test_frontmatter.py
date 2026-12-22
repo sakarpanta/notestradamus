@@ -100,3 +100,40 @@ class SplitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FooterTests(unittest.TestCase):
+    TOP = "---\ntitle: Retry flow\nstatus: current\n---\n"
+
+    def test_footer_fields_join_the_front_matter(self):
+        meta, body = split(
+            self.TOP + "# Body\n\ntext\n\n<!-- notestradamus\naliases: [dunning, \"retry, backoff\"]\ntouches:\n  - src/retry/\n-->\n"
+        )
+        self.assertEqual(meta["title"], "Retry flow")
+        self.assertEqual(meta["aliases"], ["dunning", "retry, backoff"])
+        self.assertEqual(meta["touches"], ["src/retry/"])
+        self.assertEqual(body, "# Body\n\ntext")
+
+    def test_field_in_both_places_is_an_error(self):
+        with self.assertRaisesRegex(FrontMatterError, "'aliases' is in both the front matter and the footer"):
+            split("---\ntitle: T\naliases: [a]\n---\n# Body\n\n<!-- notestradamus\naliases: [b]\n-->\n")
+
+    def test_footer_that_never_closes_is_an_error(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' footer never closes"):
+            split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [b]\n")
+
+    def test_footer_error_names_its_line_in_the_file(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 8: 'aliases'"):
+            split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [a: b]\n-->\n")
+
+    def test_block_that_is_not_last_is_body(self):
+        text = self.TOP + "Example:\n\n```\n<!-- notestradamus\naliases: [a]\n-->\n```\n\nMore text.\n"
+        meta, body = split(text)
+        self.assertNotIn("aliases", meta)
+        self.assertIn("<!-- notestradamus", body)
+        self.assertTrue(body.endswith("More text."))
+
+    def test_footer_alone_is_not_front_matter(self):
+        meta, body = split("# Body\n\n<!-- notestradamus\naliases: [a]\n-->\n")
+        self.assertIsNone(meta)
+        self.assertIn("<!-- notestradamus", body)

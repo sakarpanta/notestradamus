@@ -2,9 +2,6 @@
 title:
 type: investigation
 summary:
-aliases: []
-touches: []
-related: []
 ticket:
 outcome:
 status: draft
@@ -19,3 +16,9 @@ status: draft
 ## Root cause
 
 ## Fix and follow-ups
+
+<!-- notestradamus
+aliases: []
+touches: []
+related: []
+-->

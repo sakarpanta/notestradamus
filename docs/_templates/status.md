@@ -2,9 +2,6 @@
 title:
 type: status
 summary:
-aliases: []
-touches: []
-related: []
 outcome:
 status: draft
 ---
@@ -18,3 +15,9 @@ status: draft
 ## Next
 
 ## Blocked on
+
+<!-- notestradamus
+aliases: []
+touches: []
+related: []
+-->

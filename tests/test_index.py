@@ -29,6 +29,11 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("Template", out)
         self.assertNotIn("stale", out)
 
+    def test_aliases_in_the_footer_are_listed(self):
+        text = doc(aliases=()).replace("aliases:\n", "") + "\n<!-- notestradamus\naliases: [dunning, charge retry]\n-->\n"
+        write(self.repo, "docs/explainers/retry-flow.md", text)
+        self.assertIn("Aliases: dunning, charge retry.", render(load(self.docs)))
+
     def test_docs_without_front_matter_are_left_out(self):
         write(self.repo, "docs/plans/loose-notes.md", "# Some notes\n")
         self.assertNotIn("loose-notes", render(load(self.docs)))

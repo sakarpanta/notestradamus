@@ -2,9 +2,6 @@
 title:
 type: plan
 summary:
-aliases: []
-touches: []
-related: []
 outcome:
 status: draft
 ---
@@ -18,3 +15,9 @@ status: draft
 ## Steps
 
 ## Risks and open questions
+
+<!-- notestradamus
+aliases: []
+touches: []
+related: []
+-->

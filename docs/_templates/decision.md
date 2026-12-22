@@ -2,9 +2,6 @@
 title:
 type: decision
 summary:
-aliases: []
-touches: []
-related: []
 supersedes: []
 superseded_by: []
 status: draft
@@ -19,3 +16,9 @@ status: draft
 ## Decision
 
 ## Consequences
+
+<!-- notestradamus
+aliases: []
+touches: []
+related: []
+-->

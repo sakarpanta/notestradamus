@@ -49,6 +49,8 @@ class SkillTests(unittest.TestCase):
         self.assertIn("When only the template is missing, run `nd init`", body)
         fill = next(l for l in body.splitlines() if l.startswith("4. Fill the front matter"))
         self.assertIn("double quotes", fill)
+        for text in ("`<!-- notestradamus` footer", "`aliases`", "`touches`", "`related`"):
+            self.assertIn(text, fill)
         self.assertNotIn("checked_at_commit", body)
 
     def test_setup_section_covers_private_notes(self):
@@ -67,6 +69,22 @@ class SkillTests(unittest.TestCase):
             self.assertIn(text, step)
         init = skill("init")[1]
         self.assertIn("step 1", init)
+
+    def test_templates_keep_the_long_lists_in_the_footer(self):
+        from notestradamus.frontmatter import split
+        templates = sorted((ROOT / "src" / "notestradamus" / "templates").glob("*.md"))
+        self.assertEqual(len(templates), 5)
+        for path in templates:
+            text = path.read_text(encoding="utf-8")
+            top = text.split("\n---", 1)[0]
+            footer = text.split("<!-- notestradamus\n", 1)[-1]
+            meta, _ = split(text)
+            for key in ("aliases", "touches", "related"):
+                self.assertNotIn(key + ":", top, path)
+                self.assertIn(key + ": []", footer, path)
+                self.assertEqual(meta[key], [], path)
+            self.assertTrue(text.endswith("-->\n"), path)
+            self.assertEqual(text, (ROOT / "docs" / "_templates" / path.name).read_text(encoding="utf-8"), path)
 
     def test_no_template_or_doc_carries_last_checked(self):
         files = [*(ROOT / "src" / "notestradamus" / "templates").glob("*.md"), *(ROOT / "docs").rglob("*.md")]

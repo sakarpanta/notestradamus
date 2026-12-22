@@ -79,7 +79,7 @@ The hooks stay silent in any repo Notestradamus hasn't set up, which they tell b
 ## How it works (phase one)
 
 - All docs live under `docs/`, or a private notes folder, split by type: explainers, investigations, plans, decisions and status.
-- Every doc starts with front matter: a one-line summary, aliases, the files it touches and a status.
+- Every doc starts with short front matter: title, type, a one-line summary and a status. Its aliases and the files it touches sit in a comment at the end of the file, which GitHub and editor previews hide.
 - `docs/INDEX.md` lists every doc in one line, aliases included, and is rebuilt from the front matter.
 - `docs/GLOSSARY.md` maps shared terms to their synonyms, so a search for "membership" also finds "subscription".
 - Lines in `CLAUDE.md` and `AGENTS.md` tell agents to read the index before they search the code, and to use the skill when they write a doc.

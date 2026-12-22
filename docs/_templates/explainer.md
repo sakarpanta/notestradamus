@@ -2,9 +2,6 @@
 title:
 type: explainer
 summary:
-aliases: []
-touches: []
-related: []
 status: draft
 ---
 
@@ -17,3 +14,9 @@ status: draft
 ## Where the code lives
 
 ## Gotchas
+
+<!-- notestradamus
+aliases: []
+touches: []
+related: []
+-->

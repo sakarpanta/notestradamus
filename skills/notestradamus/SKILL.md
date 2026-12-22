@@ -34,7 +34,7 @@ When a search missed and the right doc turned up another way, add the missed sea
 1. Pick the type: explainer, investigation, plan, decision or status. Split a doc that mixes types into two, linked through `related`.
 2. Copy the matching template from `docs/_templates/` into the type's folder under `docs/`. When `nd where` reports the folder missing, follow "Setting up a repo" first. When only the template is missing, run `nd init`, which adds it and keeps every existing file.
 3. Name the file specifically, in kebab-case, one topic per file. Number decisions (`0007-...`). Start investigations with the ticket key, or the date when there is none.
-4. Fill the front matter: `summary` in one sentence, 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, `related` docs and `status`. Keep every value on one line, and wrap it in double quotes when it contains `: ` or ends with `:`, which YAML would read as a nested key.
+4. Fill the front matter: `summary` in one sentence and `status`. Then fill the `<!-- notestradamus` footer, which stays the last thing in the file: 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, and `related` docs. Keep every value on one line, and wrap it in double quotes when it contains `: ` or ends with `:`, which YAML would read as a nested key.
 5. Run `nd index`, and add any new shared terms to `docs/GLOSSARY.md` as `- term = synonym = synonym`.
 
 ## Updating a doc

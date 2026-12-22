@@ -3,6 +3,11 @@
 It handles the subset the templates need: ``key: value`` scalars, inline
 lists (``[a, b]``), block lists (``- item``), quoted strings and ``#`` comments.
 Keeping it dependency-free means the tool runs anywhere Python does.
+
+A doc may also end with a footer: an HTML comment that opens with a
+``<!-- notestradamus`` line and holds more fields in the same syntax. Markdown
+viewers hide it, so the long lists (aliases, touches, related) can live there
+and the rendered page starts with a short header.
 """
 
 from __future__ import annotations
@@ -10,6 +15,8 @@ from __future__ import annotations
 import re
 
 FENCE = "---"
+FOOTER_OPEN = "<!-- notestradamus"
+FOOTER_CLOSE = "-->"
 _MULTILINE = re.compile(r"^[|>][+-]?$")
 
 
@@ -18,16 +25,42 @@ class FrontMatterError(ValueError):
 
 
 def split(text: str) -> tuple[dict | None, str]:
-    """Return ``(front_matter, body)``. ``front_matter`` is None when absent."""
+    """Return ``(front_matter, body)``. ``front_matter`` is None when absent.
+    Fields in a footer join the front matter, and the footer is left out of the body."""
     lines = text.splitlines()
     if not lines or lines[0].strip() != FENCE:
         return None, text
     for end in range(1, len(lines)):
         if lines[end].strip() == FENCE:
             meta = parse(lines[1:end])
-            body = "\n".join(lines[end + 1 :])
-            return meta, body
+            start = _footer_start(lines, end + 1)
+            if start is None:
+                return meta, "\n".join(lines[end + 1 :])
+            footer = parse(lines[start + 1 : _last_content(lines)], first=start + 2)
+            for key in footer:
+                if key in meta:
+                    raise FrontMatterError(f"'{key}' is in both the front matter and the footer; keep one")
+            return {**meta, **footer}, "\n".join(lines[end + 1 : start]).rstrip()
     raise FrontMatterError("front matter starts with '---' but never closes")
+
+
+def _last_content(lines: list[str]) -> int:
+    """Index of the last line that isn't blank."""
+    return max(i for i, line in enumerate(lines) if line.strip())
+
+
+def _footer_start(lines: list[str], after: int) -> int | None:
+    """Index of the line that opens the footer, or None when the doc has none.
+    Only a block that ends the file is the footer, so an example of one inside
+    the body stays body text."""
+    opens = [i for i in range(after, len(lines)) if lines[i].strip() == FOOTER_OPEN]
+    if not opens:
+        return None
+    start = opens[-1]
+    closes = [i for i in range(start + 1, len(lines)) if lines[i].strip() == FOOTER_CLOSE]
+    if not closes:
+        raise FrontMatterError(f"line {start + 1}: the '{FOOTER_OPEN}' footer never closes; end it with a '{FOOTER_CLOSE}' line")
+    return start if closes[0] == _last_content(lines) else None
 
 
 def _unquoted(value: str, in_list: bool = False):
@@ -99,10 +132,11 @@ def _scalar(value: str, key: str):
     return value
 
 
-def parse(lines: list[str]) -> dict:
+def parse(lines: list[str], first: int = 2) -> dict:
+    """Parse front matter lines. ``first`` is the file line number of the first one, for error messages."""
     data: dict = {}
     current_list_key = None
-    for number, raw in enumerate(lines, start=2):
+    for number, raw in enumerate(lines, start=first):
         line = raw.rstrip()
         if not line.strip() or line.lstrip().startswith("#"):
             continue
