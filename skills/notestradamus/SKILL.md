@@ -12,7 +12,7 @@ Keeps a codebase's working docs in one place, findable by any name, and shows wh
 The tool ships inside this skill. Run it from the repo root as `<this skill's base folder>/scripts/nd <command>`, written `nd` below. Every command works on the docs folder that `nd where` prints: `docs/` in the repo, or a private notes folder outside it. `docs/` below means that folder.
 
 - `nd where`: the docs folder in use and where that choice came from. Exits 1 when the folder is missing.
-- `nd init [--private <folder>] [--front-matter]`: set up the docs folder, keeping any file already there. `--private` keeps the notes in a folder outside the repo and saves that choice in this clone's git settings. `--front-matter` is for a person who reads their docs in a tool that uses YAML front matter, such as Obsidian: the templates then hold their details at the top.
+- `nd init [--private <folder>] [--front-matter | --no-front-matter]`: set up the docs folder, keeping any file already there. `--private` keeps the notes in a folder outside the repo and saves that choice in this clone's git settings. `--front-matter` is for a person who reads their docs in a tool that uses YAML front matter, such as Obsidian: the templates then hold their details at the top. `--no-front-matter` switches them back to the hidden block. Neither changes edited templates or existing docs.
 - `nd find <words> [--json] [--limit N] [--all]`: the docs that best match a question, and why each matched. A result may add how many commits its touched files have had since the doc last changed. `--all` includes archived docs.
 - `nd index`: rebuild `docs/INDEX.md` from each doc's details. `nd index --check` exits 1 when it's out of date.
 - `nd check [--json]`: docs with broken details, a touched path that no longer exists, or the wrong status for `archive/`.
@@ -40,7 +40,7 @@ When a search missed and the right doc turned up another way, add the missed sea
 ## Updating a doc
 
 1. Re-read every path in the doc's `touches`, and its recent history with `git log -- <touches>`.
-2. Edit the body, `touches` and `status` to match the code as it is now. When you set `status: outdated`, say so in a line under the heading, with a link to what replaces it: readers can't see the details block.
+2. Edit the body, `touches` and `status` to match the code as it is now. When you set `status: outdated`, say so in a line under the heading, with a link to what replaces it: viewers hide the details block.
 3. Run `nd index`.
 
 ## Checking docs
@@ -58,7 +58,7 @@ When a plan ships or is dropped, an investigation is resolved, or status work en
 ## Setting up a repo
 
 1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, also ask where the folder should go, offering `~/notes/<repo-name>/` as the default, and wait for the answer before step 2. A folder given with the request is that answer.
-2. Run `nd where`. When it names `git config notestradamus.docs` and the person chose shared docs, ask before removing that setting with `git config --unset notestradamus.docs`; the notes folder itself stays. Then run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
+2. Run `nd where`. When it names `git config notestradamus.docs` and the person chose shared docs, ask before removing that setting with `git config --unset notestradamus.docs`; the notes folder itself stays. Then run `nd init`, or `nd init --private <folder>`, and report what it created and kept. Add `--front-matter` when the person says they read their docs in a tool that uses it, such as Obsidian.
 3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others --exclude-standard`): moving committed notes out of a shared repo deletes them for everyone else.
 4. Propose a type, a new file name and details for each, and show the list for approval.
 5. Move the approved files, with `git mv` when they stay in the repo so their history is kept.

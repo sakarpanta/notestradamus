@@ -80,8 +80,8 @@ The hooks stay silent in any repo Notestradamus hasn't set up, which they tell b
 ## How it works (phase one)
 
 - All docs live under `docs/`, or a private notes folder, split by type: explainers, investigations, plans, decisions and status.
-- Every doc ends with a details block: a comment that holds its title, type, one-line summary, status, aliases and the files it touches. GitHub and editor previews hide it, so the page starts with the doc itself.
-- If you read your docs in a tool that uses YAML front matter, such as Obsidian, run `notestradamus init --front-matter`. New docs then keep their details at the top. Both forms are read, so the docs you already have stay valid.
+- Every new doc ends with a details block: a comment that holds its title, type, one-line summary, status, aliases and the files it touches. GitHub and editor previews hide it, so the page starts with the doc itself.
+- If you read your docs in a tool that uses YAML front matter, such as Obsidian, run `notestradamus init --front-matter`. New docs then keep their details at the top. `notestradamus init --no-front-matter` switches back, and also moves a folder set up by version 0.2.0 or earlier to the hidden block. Templates you've edited are kept, and both forms are read, so the docs you already have stay valid.
 - `docs/INDEX.md` lists every doc in one line, aliases included, and is rebuilt from those details.
 - `docs/GLOSSARY.md` maps shared terms to their synonyms, so a search for "membership" also finds "subscription".
 - Lines in `CLAUDE.md` and `AGENTS.md` tell agents to read the index before they search the code, and to use the skill when they write a doc.

@@ -6,7 +6,7 @@ from pathlib import Path
 from notestradamus.docs import load
 from notestradamus.index import render
 from notestradamus.location import KEY
-from notestradamus.scaffold import GLOSSARY_HEADING, TEMPLATES, scaffold, set_private
+from notestradamus.scaffold import GLOSSARY_HEADING, TEMPLATES, as_front_matter, scaffold, set_private
 
 from .helpers import doc, git, make_repo, write
 
@@ -49,6 +49,35 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual(entries[self.docs / "INDEX.md"], "kept")
         self.assertTrue((self.docs / "_templates/explainer.md").read_text(encoding="utf-8").startswith("---\n"))
         self.assertEqual((self.docs / "_templates/plan.md").read_text(encoding="utf-8"), "my plan template\n")
+
+    def old_template(self, name):
+        """A template as versions up to 0.2.0 shipped it."""
+        lines = as_front_matter((TEMPLATES / name).read_text(encoding="utf-8")).split("\n")
+        lines.remove("status: draft")
+        lines[lines.index("---", 1):lines.index("---", 1)] = ["status: draft", "last_checked:"]
+        return "\n".join(lines)
+
+    def test_front_matter_can_be_switched_off_again(self):
+        scaffold(self.docs, front_matter=True)
+        write(self.docs, "_templates/explainer.md", self.old_template("explainer.md"))
+        mine = (self.docs / "_templates/plan.md").read_text(encoding="utf-8") + "\n## Rollout\n"
+        write(self.docs, "_templates/plan.md", mine)
+        entries = dict(scaffold(self.docs, front_matter=False))
+        for name in ("explainer.md", "status.md"):
+            self.assertEqual(entries[self.docs / "_templates" / name], "updated")
+            self.assertEqual((self.docs / "_templates" / name).read_text(encoding="utf-8"),
+                             (TEMPLATES / name).read_text(encoding="utf-8"))
+        self.assertEqual(entries[self.docs / "_templates/plan.md"], "kept")
+        self.assertEqual((self.docs / "_templates/plan.md").read_text(encoding="utf-8"), mine)
+        self.assertNotIn("updated", dict(scaffold(self.docs, front_matter=False)).values())
+
+    def test_one_odd_template_does_not_change_the_form(self):
+        scaffold(self.docs)
+        write(self.docs, "_templates/README.md", "---\nabout: templates\n---\n")
+        write(self.docs, "_templates/rfc.md", "---\ntitle:\n---\n")
+        (self.docs / "_templates/plan.md").unlink()
+        scaffold(self.docs)
+        self.assertTrue((self.docs / "_templates/plan.md").read_text(encoding="utf-8").startswith("# Title"))
 
     def test_plain_init_keeps_a_front_matter_folder_in_front_matter(self):
         scaffold(self.docs, front_matter=True)

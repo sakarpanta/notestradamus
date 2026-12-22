@@ -130,6 +130,40 @@ class DetailsBlockTests(unittest.TestCase):
         with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' details block must end the file"):
             split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [a]\n-->\n\n## Added later\n")
 
+    BLOCK = "\n<!-- notestradamus\ntitle: T\naliases: [a]\n-->\n"
+
+    def test_code_fences_never_hide_the_block_that_ends_the_file(self):
+        bodies = {
+            "tildes in a backtick fence": "```sh\n~~~\n```\n",
+            "backticks in a tilde fence": "~~~\n```\n~~~\n",
+            "short fence in a longer one": "````md\n```py\n````\n",
+            "fence that never closes": "```\ncode\n",
+            "inline code at the start of a line": "```foo``` is inline code\n",
+            "example block in a nested fence": "````md\n```\n" + self.BLOCK + "```\n````\n",
+            "example block in a tilde fence": "~~~\n" + self.BLOCK + "~~~\n",
+            "example block in indented code": "    <!-- notestradamus\n    title: X\n    -->\n",
+        }
+        for name, body in bodies.items():
+            for newline in ("\n", "\r\n"):
+                with self.subTest(name, newline=newline):
+                    meta, rest = split(("# T\n\n" + body + self.BLOCK).replace("\n", newline))
+                    self.assertEqual(meta, {"title": "T", "aliases": ["a"]})
+                    self.assertEqual(rest, ("# T\n\n" + body).rstrip())
+
+    def test_second_block_outside_a_fence_is_an_error(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 3: .* must end the file"):
+            split("# T\n" + self.BLOCK + self.BLOCK)
+
+    def test_comment_end_inside_the_block_is_an_error(self):
+        # A viewer ends the comment there and shows the rest of the block on the page.
+        with self.assertRaisesRegex(FrontMatterError, "line 4: '-->' ends the comment early"):
+            split('# T\n\n<!-- notestradamus\nsummary: "a --> b"\ntitle: T\n-->\n')
+
+    def test_opener_that_is_nearly_right_is_named(self):
+        for opener in ("<!--notestradamus", "<!-- Notestradamus", "<!-- notestradamus:", "<!-- notestradamus title: T -->"):
+            with self.subTest(opener), self.assertRaisesRegex(FrontMatterError, "line 3: .*exactly '<!-- notestradamus'"):
+                split(f"# T\n\n{opener}\ntitle: T\n-->\n")
+
     def test_block_inside_a_code_fence_is_body(self):
         text = self.TOP + "Example:\n\n```\n<!-- notestradamus\naliases: [a]\n-->\n```\n\nMore text.\n"
         meta, body = split(text)

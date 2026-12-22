@@ -13,7 +13,7 @@ from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
 from .hooks import run
-from .index import render
+from .index import is_current, render
 from .location import resolve, show, toplevel
 from .scaffold import private_folder, scaffold, set_private
 
@@ -28,8 +28,9 @@ def _args(argv):
     ini = sub.add_parser("init", help="set up the docs folder: INDEX.md, GLOSSARY.md and _templates/")
     ini.add_argument("--private", metavar="FOLDER",
                      help="keep private notes in FOLDER, outside the repo, saved in this clone's git settings")
-    ini.add_argument("--front-matter", action="store_true",
-                     help="write templates with YAML front matter at the top, for tools that read it, such as Obsidian")
+    ini.add_argument("--front-matter", action=argparse.BooleanOptionalAction,
+                     help="write templates with YAML front matter at the top, for tools that read it, such as Obsidian;"
+                          " --no-front-matter goes back to the hidden block at the end")
     sub.add_parser("where", help="print the docs folder in use and where that choice came from")
     idx = sub.add_parser("index", help="rebuild docs/INDEX.md from each doc's details")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
@@ -127,7 +128,7 @@ def main(argv=None) -> int:
         new = render(docs)
         old = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
         if args.check:
-            if new != old:
+            if not is_current(old, new):
                 print("INDEX.md is out of date; run `notestradamus index`", file=sys.stderr)
                 return 1
             print("INDEX.md is up to date")

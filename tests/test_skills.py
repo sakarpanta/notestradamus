@@ -52,7 +52,8 @@ class SkillTests(unittest.TestCase):
         for text in ("`<!-- notestradamus` comment", "last thing in the file", "`title`", "`summary`", "`status`",
                      "`aliases`", "`touches`", "`related`"):
             self.assertIn(text, fill)
-        self.assertEqual(body.count("front matter"), 1)
+        setup = body.split("## Setting up a repo", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("--front-matter", setup)
         option = next(l for l in body.splitlines() if "--front-matter" in l)
         self.assertIn("Obsidian", option)
 

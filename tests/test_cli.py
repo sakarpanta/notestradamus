@@ -178,6 +178,25 @@ class CliTests(unittest.TestCase):
         self.run_cli("init")
         self.assertTrue((self.repo / "docs/_templates/plan.md").read_text(encoding="utf-8").startswith("---\n"))
 
+    def test_init_front_matter_works_with_private_and_can_be_undone(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        plan = Path(outside.name).resolve() / "notes" / "_templates" / "plan.md"
+        code, out = self.run_cli("init", "--private", str(plan.parent.parent), "--front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(plan.read_text(encoding="utf-8").startswith("---\n"))
+        code, out = self.run_cli("init", "--no-front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertIn(f"updated {plan}", out)
+        self.assertTrue(plan.read_text(encoding="utf-8").startswith("# Title"))
+
+    def test_index_check_accepts_the_header_of_an_earlier_version(self):
+        self.run_cli("index")
+        index = self.repo / "docs" / "INDEX.md"
+        index.write_text(index.read_text(encoding="utf-8").replace("doc's details;", "doc's front matter;"), encoding="utf-8")
+        self.assertIn("front matter", index.read_text(encoding="utf-8"))
+        self.assertEqual(self.run_cli("index", "--check")[0], 0)
+
     def test_init_front_matter_reports_switched_templates(self):
         self.run_cli("init")
         code, out = self.run_cli("init", "--front-matter")

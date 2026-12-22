@@ -18,6 +18,8 @@ import re
 FENCE = "---"
 BLOCK_OPEN = "<!-- notestradamus"
 BLOCK_CLOSE = "-->"
+_CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_NEAR_MISS = re.compile(r"^ {0,3}<!--\s*notestradamus\b", re.IGNORECASE)
 _MULTILINE = re.compile(r"^[|>][+-]?$")
 
 
@@ -46,28 +48,60 @@ def split(text: str) -> tuple[dict | None, str]:
 
 
 def _last_content(lines: list[str]) -> int:
-    """Index of the last line that isn't blank."""
-    return max(i for i, line in enumerate(lines) if line.strip())
+    """Index of the last line that isn't blank, or -1."""
+    return max((i for i, line in enumerate(lines) if line.strip()), default=-1)
+
+
+def _is(line: str, marker: str) -> bool:
+    """Whether a line is ``marker`` alone. Four spaces or a tab make it indented code instead."""
+    return line.strip() == marker and not re.match(r" {4}| {0,3}\t", line)
+
+
+def _outside_fences(lines: list[str], after: int):
+    """Yield ``(index, line)`` for lines outside code fences. As in CommonMark, a
+    fence closes on a bare run of its own character at least as long as the one that opened it."""
+    fence = None
+    for i in range(after, len(lines)):
+        match = _CODE_FENCE.match(lines[i])
+        if fence:
+            if match and match[1][0] == fence[0] and len(match[1]) >= len(fence) and not match[2].strip():
+                fence = None
+        elif match and not (match[1][0] == "`" and "`" in match[2]):
+            fence = match[1]
+        else:
+            yield i, lines[i]
 
 
 def _block_start(lines: list[str], after: int) -> int | None:
     """Index of the line that opens the details block, or None when the doc has
-    none. A block inside a code fence is an example, so it stays body text."""
-    start, fenced = None, False
-    for i in range(after, len(lines)):
-        stripped = lines[i].strip()
-        if stripped.startswith(("```", "~~~")):
-            fenced = not fenced
-        elif stripped == BLOCK_OPEN and not fenced:
-            start = i
+    none. The block is found from the end of the file, so no code fence in the
+    body can hide it. A block inside a code fence is an example, so it stays body text."""
+    last = _last_content(lines)
+    start = None
+    if last >= after and _is(lines[last], BLOCK_CLOSE):
+        for i in range(last - 1, after - 1, -1):
+            if _is(lines[i], BLOCK_CLOSE):
+                break
+            if _is(lines[i], BLOCK_OPEN):
+                start = i
+                break
+    near_miss = None
+    for i, line in _outside_fences(lines, after):
+        if i == start:
             break
+        if _is(line, BLOCK_OPEN):
+            if any(_is(later, BLOCK_CLOSE) for later in lines[i + 1 :]):
+                raise FrontMatterError(f"line {i + 1}: the '{BLOCK_OPEN}' details block must end the file; move the text after it above it")
+            raise FrontMatterError(f"line {i + 1}: the '{BLOCK_OPEN}' details block never closes; end it with a '{BLOCK_CLOSE}' line")
+        if near_miss is None and _NEAR_MISS.match(line):
+            near_miss = i
     if start is None:
+        if near_miss is not None:
+            raise FrontMatterError(f"line {near_miss + 1}: the details block must open with a line that is exactly '{BLOCK_OPEN}'")
         return None
-    closes = [i for i in range(start + 1, len(lines)) if lines[i].strip() == BLOCK_CLOSE]
-    if not closes:
-        raise FrontMatterError(f"line {start + 1}: the '{BLOCK_OPEN}' details block never closes; end it with a '{BLOCK_CLOSE}' line")
-    if closes[0] != _last_content(lines):
-        raise FrontMatterError(f"line {start + 1}: the '{BLOCK_OPEN}' details block must end the file; move the text after it above it")
+    for i in range(start + 1, last):
+        if BLOCK_CLOSE in lines[i]:
+            raise FrontMatterError(f"line {i + 1}: '{BLOCK_CLOSE}' ends the comment early, so the rest would show on the page; reword it")
     return start
 
 
