@@ -1,11 +1,3 @@
----
-title:
-type: plan
-summary:
-outcome:
-status: draft
----
-
 # Title
 
 ## Goal
@@ -17,7 +9,12 @@ status: draft
 ## Risks and open questions
 
 <!-- notestradamus
+title:
+type: plan
+summary:
+status: draft
 aliases: []
 touches: []
 related: []
+outcome:
 -->

@@ -49,10 +49,10 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(self.reasons(), ["touched path no longer exists: src/gone.py"])
 
     def test_reports_missing_fields_and_skips_archived_and_outdated(self):
-        write(self.repo, "docs/plans/no-meta.md", "# No front matter\n")
+        write(self.repo, "docs/plans/no-meta.md", "# No details\n")
         write(self.repo, "docs/archive/old.md", doc("Old", "plan", touches=["src/gone.py"], status="archived"))
         write(self.repo, "docs/explainers/was.md", doc("Was", touches=["src/gone.py"], status="outdated"))
-        self.assertEqual(self.reasons(), ["no front matter"])
+        self.assertEqual(self.reasons(), ["no details"])
 
     def test_flags_archive_folder_status_mismatch(self):
         write(self.repo, "docs/archive/old.md", doc("Old", "plan", touches=["src/gone.py"], status="current"))

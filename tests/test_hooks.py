@@ -109,14 +109,14 @@ class PostWriteTests(HookCase):
         self.assertIn("(explainers/retry-flow.md)", self.index())
         self.assertIsNone(post_write(self.wrote(path, tool="Edit")))
 
-    def test_doc_without_front_matter_is_reported_with_how_to_fix_it(self):
+    def test_doc_without_details_is_reported_with_how_to_fix_it(self):
         self.set_up_docs("retry-flow")
         path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
         self.assertEqual(post_write(self.wrote(path)), (
-            f"Notestradamus: {path} isn't a valid doc yet: no front matter. Fix its front matter now. "
+            f"Notestradamus: {path} isn't a valid doc yet: no details. Fix its details now. "
             f"Every doc in {self.folder} needs title, type (explainer, investigation, plan, decision or status), "
-            "summary and status (draft, current, outdated or archived); "
-            f"{self.folder}/_templates/ has a template for each type."))
+            "summary and status (draft, current, outdated or archived), "
+            f"laid out as the templates in {self.folder}/_templates/ show."))
 
     def test_each_problem_is_listed(self):
         self.set_up_docs()
@@ -152,7 +152,7 @@ class PostWriteTests(HookCase):
             scaffold(notes)
             git(self.repo, "config", "notestradamus.docs", str(notes))
             path = write(notes, "explainers/notes.md", "# Notes\n")
-            self.assertIn("isn't a valid doc yet: no front matter.", post_write(self.wrote(path)))
+            self.assertIn("isn't a valid doc yet: no details.", post_write(self.wrote(path)))
 
     def test_doc_in_another_set_up_repo_is_checked(self):
         self.set_up_docs()
@@ -248,7 +248,7 @@ class EncodingTests(HookCase):
         (self.folder / "explainers" / "latin.md").write_bytes(b"# Caf\xe9\n")
         path = write(self.repo, "docs/explainers/notes.md", "# Notes\n")
         message = post_write({"cwd": str(self.repo), "tool_input": {"file_path": str(path)}})
-        self.assertIn(f"{path} isn't a valid doc yet: no front matter.", message)
+        self.assertIn(f"{path} isn't a valid doc yet: no details.", message)
         latin = [d for d in load(self.folder) if d.path.name == "latin.md"]
         self.assertEqual(len(latin), 1)
         self.assertIn("not UTF-8", latin[0].error)

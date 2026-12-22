@@ -6,7 +6,7 @@ from pathlib import Path
 from notestradamus.docs import load
 from notestradamus.index import render
 from notestradamus.location import KEY
-from notestradamus.scaffold import GLOSSARY_HEADING, scaffold, set_private
+from notestradamus.scaffold import GLOSSARY_HEADING, TEMPLATES, scaffold, set_private
 
 from .helpers import doc, git, make_repo, write
 
@@ -27,7 +27,36 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual((self.docs / "GLOSSARY.md").read_text(encoding="utf-8"), GLOSSARY_HEADING)
         self.assertEqual(sorted(p.name for p in (self.docs / "_templates").iterdir()), TYPES)
         self.assertTrue(entries)
-        self.assertTrue(all(created for _, created in entries))
+        self.assertEqual({state for _, state in entries}, {"created"})
+
+    def test_front_matter_templates_hold_the_same_details_at_the_top(self):
+        from notestradamus.frontmatter import split
+        scaffold(self.docs, front_matter=True)
+        for name in TYPES:
+            text = (self.docs / "_templates" / name).read_text(encoding="utf-8")
+            self.assertTrue(text.startswith("---\ntitle:\n"), name)
+            self.assertNotIn("<!-- notestradamus", text, name)
+            self.assertIn("\n---\n\n# Title\n", text, name)
+            shipped = (TEMPLATES / name).read_text(encoding="utf-8")
+            self.assertEqual(split(text)[0], split(shipped)[0], name)
+
+    def test_asking_for_front_matter_switches_untouched_templates_only(self):
+        scaffold(self.docs)
+        write(self.docs, "_templates/plan.md", "my plan template\n")
+        entries = dict(scaffold(self.docs, front_matter=True))
+        self.assertEqual(entries[self.docs / "_templates/explainer.md"], "updated")
+        self.assertEqual(entries[self.docs / "_templates/plan.md"], "kept")
+        self.assertEqual(entries[self.docs / "INDEX.md"], "kept")
+        self.assertTrue((self.docs / "_templates/explainer.md").read_text(encoding="utf-8").startswith("---\n"))
+        self.assertEqual((self.docs / "_templates/plan.md").read_text(encoding="utf-8"), "my plan template\n")
+
+    def test_plain_init_keeps_a_front_matter_folder_in_front_matter(self):
+        scaffold(self.docs, front_matter=True)
+        (self.docs / "_templates" / "status.md").unlink()
+        entries = dict(scaffold(self.docs))
+        self.assertEqual(entries[self.docs / "_templates/status.md"], "created")
+        self.assertEqual(entries[self.docs / "_templates/explainer.md"], "kept")
+        self.assertTrue((self.docs / "_templates/status.md").read_text(encoding="utf-8").startswith("---\n"))
 
     def test_scaffold_keeps_existing_files(self):
         write(self.docs, "GLOSSARY.md", "# Glossary\n\n- a = b\n")
@@ -35,9 +64,9 @@ class ScaffoldTests(unittest.TestCase):
         entries = dict(scaffold(self.docs))
         self.assertEqual((self.docs / "GLOSSARY.md").read_text(encoding="utf-8"), "# Glossary\n\n- a = b\n")
         self.assertEqual((self.docs / "_templates/plan.md").read_text(encoding="utf-8"), "my plan template\n")
-        self.assertFalse(entries[self.docs / "GLOSSARY.md"])
-        self.assertFalse(entries[self.docs / "_templates/plan.md"])
-        self.assertFalse(any(created for _, created in scaffold(self.docs)))
+        self.assertEqual(entries[self.docs / "GLOSSARY.md"], "kept")
+        self.assertEqual(entries[self.docs / "_templates/plan.md"], "kept")
+        self.assertEqual({state for _, state in scaffold(self.docs)}, {"kept"})
 
     def test_scaffold_indexes_docs_already_in_the_folder(self):
         write(self.docs, "explainers/retry.md", doc())

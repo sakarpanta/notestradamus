@@ -44,9 +44,10 @@ The tool ships inside the plugin and the skills run that copy, so there's nothin
 ```sh
 pip install git+https://github.com/sakarpanta/notestradamus
 notestradamus init           # set up docs/: INDEX.md, GLOSSARY.md and _templates/
+notestradamus init --front-matter  # the same, with details in YAML front matter (see below)
 notestradamus where          # the docs folder in use, and where that choice came from
 notestradamus find how does the retry flow work  # the docs that best match, and why
-notestradamus index          # rebuild docs/INDEX.md from front matter
+notestradamus index          # rebuild docs/INDEX.md from each doc's details
 notestradamus index --check  # exit 1 if the index is out of date (for CI)
 notestradamus check          # list docs that are malformed or point at code that's gone
 notestradamus check --json   # the same, as JSON for agents and scripts
@@ -56,7 +57,7 @@ notestradamus check --json   # the same, as JSON for agents and scripts
 
 `check` flags only what is certainly wrong:
 
-- front matter that is missing, broken, or lacks a title, type, summary or status,
+- details that are missing, broken, or lack a title, type, summary or status,
 - a path in the doc's `touches` that no longer exists, except in archived and outdated docs,
 - a doc under `archive/` whose status isn't `archived`.
 
@@ -72,15 +73,16 @@ The plugin ships three Claude Code hooks, so finding and filing docs doesn't dep
 
 - At session start, Claude gets the docs index, so it can open the right doc in one step. An index over 4,000 characters is replaced by one line naming `INDEX.md`, so the cost stays small as docs pile up.
 - When Claude hands a question to an Explore, Plan or general-purpose helper, the helper gets the same text, since those helpers start without CLAUDE.md.
-- After Claude writes or edits a doc, its front matter is checked and `INDEX.md` is rebuilt if it no longer matches. Problems go straight back to Claude to fix; you don't see an error.
+- After Claude writes or edits a doc, its details are checked and `INDEX.md` is rebuilt if it no longer matches. Problems go straight back to Claude to fix; you don't see an error.
 
 The hooks stay silent in any repo Notestradamus hasn't set up, which they tell by the header `nd index` writes at the top of `INDEX.md`. They need `python3`, and do nothing without it. They're tested on macOS and Linux; Windows is untested. They see only Claude's own file edits, so a doc changed in the shell or by hand waits for `nd check` in CI. To turn them off, turn the plugin off.
 
 ## How it works (phase one)
 
 - All docs live under `docs/`, or a private notes folder, split by type: explainers, investigations, plans, decisions and status.
-- Every doc starts with short front matter: title, type, a one-line summary and a status. Its aliases and the files it touches sit in a comment at the end of the file, which GitHub and editor previews hide.
-- `docs/INDEX.md` lists every doc in one line, aliases included, and is rebuilt from the front matter.
+- Every doc ends with a details block: a comment that holds its title, type, one-line summary, status, aliases and the files it touches. GitHub and editor previews hide it, so the page starts with the doc itself.
+- If you read your docs in a tool that uses YAML front matter, such as Obsidian, run `notestradamus init --front-matter`. New docs then keep their details at the top. Both forms are read, so the docs you already have stay valid.
+- `docs/INDEX.md` lists every doc in one line, aliases included, and is rebuilt from those details.
 - `docs/GLOSSARY.md` maps shared terms to their synonyms, so a search for "membership" also finds "subscription".
 - Lines in `CLAUDE.md` and `AGENTS.md` tell agents to read the index before they search the code, and to use the skill when they write a doc.
 - Hooks load the index at session start and for helpers, and check each doc Claude writes.
@@ -93,7 +95,7 @@ PYTHONPATH=src python -m unittest discover -s tests -t .
 
 ## Roadmap
 
-- Phase one: folder layout, front matter, index, aliases, glossary, search and doc checks.
+- Phase one: folder layout, doc details, index, aliases, glossary, search and doc checks.
 - Phase two: a knowledge graph built from each doc's `touches` and `related` fields.
 
 ## License

@@ -1,12 +1,3 @@
----
-title:
-type: decision
-summary:
-supersedes: []
-superseded_by: []
-status: draft
----
-
 # Title
 
 ## Context
@@ -18,7 +9,13 @@ status: draft
 ## Consequences
 
 <!-- notestradamus
+title:
+type: decision
+summary:
+status: draft
 aliases: []
 touches: []
 related: []
+supersedes: []
+superseded_by: []
 -->

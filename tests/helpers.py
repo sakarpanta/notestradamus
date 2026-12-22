@@ -43,9 +43,10 @@ def commit(repo: Path, message: str = "change") -> str:
 
 def doc(title="Retry flow", type_="explainer", touches=(), status="current",
         aliases=("payment retries", "dunning")) -> str:
-    lines = ["---", f"title: {title}", f"type: {type_}", f"summary: How {title.lower()} works.", "aliases:"]
+    lines = [f"# {title}", "", "<!-- notestradamus", f"title: {title}", f"type: {type_}",
+             f"summary: How {title.lower()} works.", "aliases:"]
     lines += [f"  - {a}" for a in aliases]
     lines.append("touches:" if touches else "touches: []")
     lines += [f"  - {t}" for t in touches]
-    lines += [f"status: {status}", "---", "", f"# {title}", ""]
+    lines += [f"status: {status}", "-->", ""]
     return "\n".join(lines)

@@ -28,8 +28,10 @@ def _args(argv):
     ini = sub.add_parser("init", help="set up the docs folder: INDEX.md, GLOSSARY.md and _templates/")
     ini.add_argument("--private", metavar="FOLDER",
                      help="keep private notes in FOLDER, outside the repo, saved in this clone's git settings")
+    ini.add_argument("--front-matter", action="store_true",
+                     help="write templates with YAML front matter at the top, for tools that read it, such as Obsidian")
     sub.add_parser("where", help="print the docs folder in use and where that choice came from")
-    idx = sub.add_parser("index", help="rebuild docs/INDEX.md from front matter")
+    idx = sub.add_parser("index", help="rebuild docs/INDEX.md from each doc's details")
     idx.add_argument("--check", action="store_true", help="exit 1 if INDEX.md is out of date, without writing")
     chk = sub.add_parser("check", help="list docs that are malformed or point at code that's gone")
     chk.add_argument("--json", action="store_true", help="print findings as JSON")
@@ -84,15 +86,15 @@ def _init(args, repo) -> int:
     try:
         if args.private:
             folder = private_folder(repo, args.private)
-            entries = scaffold(folder)
+            entries = scaffold(folder, args.front_matter)
             set_private(repo, str(folder))  # saved only once the folder is set up
         else:
-            entries = scaffold(resolve(repo, args.docs).path)
+            entries = scaffold(resolve(repo, args.docs).path, args.front_matter)
     except (ValueError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 2
-    for path, created in entries:
-        print(f"{'created' if created else 'kept'} {show(path, repo)}")
+    for path, state in entries:
+        print(f"{state} {show(path, repo)}")
     return 0
 
 

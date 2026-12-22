@@ -1,13 +1,14 @@
-"""A small parser for the YAML front matter Notestradamus docs use.
+"""A small parser for the details Notestradamus docs carry.
 
-It handles the subset the templates need: ``key: value`` scalars, inline
-lists (``[a, b]``), block lists (``- item``), quoted strings and ``#`` comments.
+A doc's details (title, type, summary, status, aliases and so on) sit in its
+details block: an HTML comment that opens with a ``<!-- notestradamus`` line
+and ends the file. Markdown viewers hide it, so the rendered page starts with
+the doc itself. YAML front matter at the top of the file is read too, for
+people whose other tools use it, and the two are read as one set.
+
+Both hold the same small subset of YAML: ``key: value`` scalars, inline lists
+(``[a, b]``), block lists (``- item``), quoted strings and ``#`` comments.
 Keeping it dependency-free means the tool runs anywhere Python does.
-
-A doc may also end with a footer: an HTML comment that opens with a
-``<!-- notestradamus`` line and holds more fields in the same syntax. Markdown
-viewers hide it, so the long lists (aliases, touches, related) can live there
-and the rendered page starts with a short header.
 """
 
 from __future__ import annotations
@@ -15,33 +16,33 @@ from __future__ import annotations
 import re
 
 FENCE = "---"
-FOOTER_OPEN = "<!-- notestradamus"
-FOOTER_CLOSE = "-->"
+BLOCK_OPEN = "<!-- notestradamus"
+BLOCK_CLOSE = "-->"
 _MULTILINE = re.compile(r"^[|>][+-]?$")
 
 
 class FrontMatterError(ValueError):
-    """Raised when a doc's front matter cannot be parsed."""
+    """Raised when a doc's details cannot be parsed."""
 
 
 def split(text: str) -> tuple[dict | None, str]:
-    """Return ``(front_matter, body)``. ``front_matter`` is None when absent.
-    Fields in a footer join the front matter, and the footer is left out of the body."""
+    """Return ``(details, body)``. ``details`` is None when the doc has neither
+    a details block nor front matter. The body leaves both out."""
     lines = text.splitlines()
-    if not lines or lines[0].strip() != FENCE:
-        return None, text
-    for end in range(1, len(lines)):
-        if lines[end].strip() == FENCE:
-            meta = parse(lines[1:end])
-            start = _footer_start(lines, end + 1)
-            if start is None:
-                return meta, "\n".join(lines[end + 1 :])
-            footer = parse(lines[start + 1 : _last_content(lines)], first=start + 2)
-            for key in footer:
-                if key in meta:
-                    raise FrontMatterError(f"'{key}' is in both the front matter and the footer; keep one")
-            return {**meta, **footer}, "\n".join(lines[end + 1 : start]).rstrip()
-    raise FrontMatterError("front matter starts with '---' but never closes")
+    top, body_start = None, 0
+    if lines and lines[0].strip() == FENCE:
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() == FENCE), None)
+        if end is None:
+            raise FrontMatterError("front matter starts with '---' but never closes")
+        top, body_start = parse(lines[1:end]), end + 1
+    start = _block_start(lines, body_start)
+    if start is None:
+        return top, text if top is None else "\n".join(lines[body_start:])
+    block = parse(lines[start + 1 : _last_content(lines)], first=start + 2)
+    for key in block:
+        if key in (top or {}):
+            raise FrontMatterError(f"'{key}' is in both the front matter and the details block; keep one")
+    return {**(top or {}), **block}, "\n".join(lines[body_start:start]).rstrip()
 
 
 def _last_content(lines: list[str]) -> int:
@@ -49,24 +50,24 @@ def _last_content(lines: list[str]) -> int:
     return max(i for i, line in enumerate(lines) if line.strip())
 
 
-def _footer_start(lines: list[str], after: int) -> int | None:
-    """Index of the line that opens the footer, or None when the doc has none.
-    A block inside a code fence is an example, so it stays body text."""
+def _block_start(lines: list[str], after: int) -> int | None:
+    """Index of the line that opens the details block, or None when the doc has
+    none. A block inside a code fence is an example, so it stays body text."""
     start, fenced = None, False
     for i in range(after, len(lines)):
         stripped = lines[i].strip()
         if stripped.startswith(("```", "~~~")):
             fenced = not fenced
-        elif stripped == FOOTER_OPEN and not fenced:
+        elif stripped == BLOCK_OPEN and not fenced:
             start = i
             break
     if start is None:
         return None
-    closes = [i for i in range(start + 1, len(lines)) if lines[i].strip() == FOOTER_CLOSE]
+    closes = [i for i in range(start + 1, len(lines)) if lines[i].strip() == BLOCK_CLOSE]
     if not closes:
-        raise FrontMatterError(f"line {start + 1}: the '{FOOTER_OPEN}' footer never closes; end it with a '{FOOTER_CLOSE}' line")
+        raise FrontMatterError(f"line {start + 1}: the '{BLOCK_OPEN}' details block never closes; end it with a '{BLOCK_CLOSE}' line")
     if closes[0] != _last_content(lines):
-        raise FrontMatterError(f"line {start + 1}: the '{FOOTER_OPEN}' footer must end the file; move the text after it above it")
+        raise FrontMatterError(f"line {start + 1}: the '{BLOCK_OPEN}' details block must end the file; move the text after it above it")
     return start
 
 
@@ -140,7 +141,7 @@ def _scalar(value: str, key: str):
 
 
 def parse(lines: list[str], first: int = 2) -> dict:
-    """Parse front matter lines. ``first`` is the file line number of the first one, for error messages."""
+    """Parse the lines of a details block or front matter. ``first`` is the file line number of the first one, for error messages."""
     data: dict = {}
     current_list_key = None
     for number, raw in enumerate(lines, start=first):

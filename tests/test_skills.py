@@ -47,10 +47,20 @@ class SkillTests(unittest.TestCase):
             self.assertIn(text, body)
         self.assertNotIn("base folder>/templates/", body)
         self.assertIn("When only the template is missing, run `nd init`", body)
-        fill = next(l for l in body.splitlines() if l.startswith("4. Fill the front matter"))
+        fill = next(l for l in body.splitlines() if l.startswith("4. Fill the details block"))
         self.assertIn("double quotes", fill)
-        for text in ("`<!-- notestradamus` footer", "`aliases`", "`touches`", "`related`"):
+        for text in ("`<!-- notestradamus` comment", "last thing in the file", "`title`", "`summary`", "`status`",
+                     "`aliases`", "`touches`", "`related`"):
             self.assertIn(text, fill)
+        self.assertEqual(body.count("front matter"), 1)
+        option = next(l for l in body.splitlines() if "--front-matter" in l)
+        self.assertIn("Obsidian", option)
+
+    def test_outdated_and_archived_docs_say_so_where_readers_see_it(self):
+        body = skill("notestradamus")[1]
+        for heading in ("## Updating a doc", "## Archiving a doc"):
+            section = body.split(heading, 1)[1].split("\n## ", 1)[0]
+            self.assertIn("under the heading", section, heading)
         self.assertNotIn("checked_at_commit", body)
 
     def test_setup_section_covers_private_notes(self):
@@ -70,28 +80,29 @@ class SkillTests(unittest.TestCase):
         init = skill("init")[1]
         self.assertIn("step 1", init)
 
-    def test_templates_keep_the_long_lists_in_the_footer(self):
+    def test_templates_keep_every_detail_in_the_block_at_the_end(self):
         from notestradamus.frontmatter import split
         templates = sorted((ROOT / "src" / "notestradamus" / "templates").glob("*.md"))
         self.assertEqual(len(templates), 5)
         for path in templates:
             text = path.read_text(encoding="utf-8")
-            top = text.split("\n---", 1)[0]
-            footer = text.split("<!-- notestradamus\n", 1)[-1]
-            meta, _ = split(text)
-            for key in ("aliases", "touches", "related"):
-                self.assertNotIn(key + ":", top, path)
-                self.assertIn(key + ": []", footer, path)
-                self.assertEqual(meta[key], [], path)
+            self.assertTrue(text.startswith("# Title\n"), path)
             self.assertTrue(text.endswith("-->\n"), path)
+            meta, body = split(text)
+            self.assertEqual(list(meta)[:4], ["title", "type", "summary", "status"], path)
+            self.assertEqual(meta["type"], path.stem, path)
+            self.assertEqual(meta["status"], "draft", path)
+            for key in ("aliases", "touches", "related"):
+                self.assertEqual(meta[key], [], path)
+            self.assertNotIn("notestradamus", body, path)
             self.assertEqual(text, (ROOT / "docs" / "_templates" / path.name).read_text(encoding="utf-8"), path)
 
     def test_no_template_or_doc_carries_last_checked(self):
         files = [*(ROOT / "src" / "notestradamus" / "templates").glob("*.md"), *(ROOT / "docs").rglob("*.md")]
         self.assertGreater(len(files), 10)
         for path in files:
-            front = path.read_text(encoding="utf-8").split("\n---", 1)[0]
-            self.assertNotIn("last_checked", front, path)
+            meta, _ = split(path.read_text(encoding="utf-8"))
+            self.assertNotIn("last_checked", meta or {}, path)
 
     def test_skill_has_no_staleness_workflow(self):
         meta, body = skill("notestradamus")
@@ -137,7 +148,7 @@ class SkillTests(unittest.TestCase):
     def test_readme_describes_the_hooks(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         section = readme.split("\n## Hooks\n", 1)[1].split("\n## ", 1)[0]
-        for text in ("python3", "session", "front matter", "INDEX.md"):
+        for text in ("python3", "session", "details", "INDEX.md"):
             self.assertIn(text, section)
         self.assertIn("Windows is untested", section)
 

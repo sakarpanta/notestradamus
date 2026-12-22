@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from .docs import load
+from .frontmatter import BLOCK_CLOSE, BLOCK_OPEN, FENCE
 from .index import render
 from .location import KEY
 
@@ -13,20 +14,51 @@ TEMPLATES = Path(__file__).parent / "templates"
 GLOSSARY_HEADING = "# Glossary\n\nShared terms and their synonyms. A search for any word on a line also searches the others.\n"
 
 
-def scaffold(docs_dir: Path) -> list[tuple[Path, bool]]:
+def scaffold(docs_dir: Path, front_matter: bool = False) -> list[tuple[Path, str]]:
     """Create the folder, INDEX.md (listing any docs already there), GLOSSARY.md
-    and _templates/, keeping any file that's already there. Returns each file and whether it was created."""
+    and _templates/, keeping any file that's already there. Returns each file
+    and what happened to it: created, kept or updated.
+
+    Templates keep a doc's details in a hidden block at the end. With
+    ``front_matter``, or in a folder whose templates already use it, they hold
+    YAML front matter at the top instead. Asking for front matter also switches
+    templates that are still exact copies of the shipped ones."""
+    templates_dir = docs_dir / "_templates"
+    existing = sorted(templates_dir.glob("*.md")) if templates_dir.is_dir() else []
+    top = front_matter or any(_starts_with_fence(path) for path in existing)
     files = {docs_dir / "INDEX.md": render(load(docs_dir)), docs_dir / "GLOSSARY.md": GLOSSARY_HEADING}
+    shipped = {}
     for template in sorted(TEMPLATES.glob("*.md")):
-        files[docs_dir / "_templates" / template.name] = template.read_text(encoding="utf-8")
+        text = template.read_text(encoding="utf-8")
+        shipped[templates_dir / template.name] = text
+        files[templates_dir / template.name] = as_front_matter(text) if top else text
     entries = []
     for path, text in files.items():
-        created = not path.exists()
-        if created:
+        if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
-        entries.append((path, created))
+            entries.append((path, "created"))
+        elif front_matter and path in shipped and path.read_text(encoding="utf-8") == shipped[path]:
+            path.write_text(text, encoding="utf-8")
+            entries.append((path, "updated"))
+        else:
+            entries.append((path, "kept"))
     return entries
+
+
+def as_front_matter(template: str) -> str:
+    """A shipped template with its details moved from the block at the end to
+    front matter at the top."""
+    body, _, block = template.partition(f"\n{BLOCK_OPEN}\n")
+    details = block.rsplit(BLOCK_CLOSE, 1)[0]
+    return f"{FENCE}\n{details}{FENCE}\n\n{body.rstrip()}\n"
+
+
+def _starts_with_fence(path: Path) -> bool:
+    try:
+        return path.read_text(encoding="utf-8").startswith(FENCE + "\n")
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def private_folder(repo: Path, folder: str) -> Path:

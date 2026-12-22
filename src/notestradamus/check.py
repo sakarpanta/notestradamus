@@ -1,4 +1,4 @@
-"""Finding docs that are certainly wrong: broken front matter, a touched path
+"""Finding docs that are certainly wrong: broken details, a touched path
 that no longer exists, or the wrong status for ``archive/``. Reads no git history."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ class Finding:
 
 
 def check(repo: Path, docs: list[Doc]) -> list[Finding]:
-    """Flag each doc's front matter problems, a doc under ``archive/`` whose status
+    """Flag each doc's problems with its details, a doc under ``archive/`` whose status
     isn't ``archived``, and touched paths that no longer exist in docs that aren't
     archived or outdated."""
     findings: list[Finding] = []

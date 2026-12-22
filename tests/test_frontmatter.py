@@ -102,10 +102,10 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class FooterTests(unittest.TestCase):
+class DetailsBlockTests(unittest.TestCase):
     TOP = "---\ntitle: Retry flow\nstatus: current\n---\n"
 
-    def test_footer_fields_join_the_front_matter(self):
+    def test_block_fields_join_the_front_matter(self):
         meta, body = split(
             self.TOP + "# Body\n\ntext\n\n<!-- notestradamus\naliases: [dunning, \"retry, backoff\"]\ntouches:\n  - src/retry/\n-->\n"
         )
@@ -115,19 +115,19 @@ class FooterTests(unittest.TestCase):
         self.assertEqual(body, "# Body\n\ntext")
 
     def test_field_in_both_places_is_an_error(self):
-        with self.assertRaisesRegex(FrontMatterError, "'aliases' is in both the front matter and the footer"):
+        with self.assertRaisesRegex(FrontMatterError, "'aliases' is in both the front matter and the details block"):
             split("---\ntitle: T\naliases: [a]\n---\n# Body\n\n<!-- notestradamus\naliases: [b]\n-->\n")
 
-    def test_footer_that_never_closes_is_an_error(self):
-        with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' footer never closes"):
+    def test_block_that_never_closes_is_an_error(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' details block never closes"):
             split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [b]\n")
 
-    def test_footer_error_names_its_line_in_the_file(self):
+    def test_block_error_names_its_line_in_the_file(self):
         with self.assertRaisesRegex(FrontMatterError, "line 8: 'aliases'"):
             split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [a: b]\n-->\n")
 
-    def test_text_after_the_footer_is_an_error(self):
-        with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' footer must end the file"):
+    def test_text_after_the_block_is_an_error(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 7: the '<!-- notestradamus' details block must end the file"):
             split(self.TOP + "# Body\n\n<!-- notestradamus\naliases: [a]\n-->\n\n## Added later\n")
 
     def test_block_inside_a_code_fence_is_body(self):
@@ -137,7 +137,13 @@ class FooterTests(unittest.TestCase):
         self.assertIn("<!-- notestradamus", body)
         self.assertTrue(body.endswith("More text."))
 
-    def test_footer_alone_is_not_front_matter(self):
-        meta, body = split("# Body\n\n<!-- notestradamus\naliases: [a]\n-->\n")
-        self.assertIsNone(meta)
-        self.assertIn("<!-- notestradamus", body)
+    def test_block_alone_holds_all_the_details(self):
+        meta, body = split("# Body\n\ntext\n\n<!-- notestradamus\ntitle: Retry flow\naliases: [a]\n-->\n")
+        self.assertEqual(meta, {"title": "Retry flow", "aliases": ["a"]})
+        self.assertEqual(body, "# Body\n\ntext")
+
+    def test_block_alone_reports_errors_by_file_line(self):
+        with self.assertRaisesRegex(FrontMatterError, "line 4: 'summary'"):
+            split("# Body\n\n<!-- notestradamus\nsummary: a: b\n-->\n")
+        with self.assertRaisesRegex(FrontMatterError, "line 3: the '<!-- notestradamus' details block must end the file"):
+            split("# Body\n\n<!-- notestradamus\ntitle: T\n-->\n\nmore\n")

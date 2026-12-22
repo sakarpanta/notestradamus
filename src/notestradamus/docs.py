@@ -1,4 +1,4 @@
-"""Loading docs and their front matter from a repo's docs folder."""
+"""Loading docs and their details from a repo's docs folder."""
 
 from __future__ import annotations
 
@@ -58,13 +58,13 @@ def load(docs_dir: Path) -> list[Doc]:
         try:
             meta, body = split(path.read_text(encoding="utf-8"))
         except FrontMatterError as exc:
-            docs.append(Doc(rel, {}, f"bad front matter: {exc}"))
+            docs.append(Doc(rel, {}, f"bad details: {exc}"))
             continue
         except UnicodeDecodeError:
             docs.append(Doc(rel, {}, "not UTF-8; save it as UTF-8"))
             continue
         if meta is None:
-            docs.append(Doc(rel, {}, "no front matter"))
+            docs.append(Doc(rel, {}, "no details"))
         else:
             docs.append(Doc(rel, meta, body=body))
     return docs

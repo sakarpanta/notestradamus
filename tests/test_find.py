@@ -93,7 +93,7 @@ class FindTests(unittest.TestCase):
         self.assertEqual(len(find([archived, filed], "retry", [], include_archived=True)), 2)
 
     def test_skips_docs_with_errors(self):
-        self.assertEqual(find([Doc(Path("x.md"), {}, "no front matter", body="retry")], "retry", []), [])
+        self.assertEqual(find([Doc(Path("x.md"), {}, "no details", body="retry")], "retry", []), [])
 
 
 class GlossaryTests(unittest.TestCase):

@@ -1,10 +1,3 @@
----
-title: Notestradamus phase one spec
-type: plan
-summary: What phase one of Notestradamus covers, from folder layout and front matter to aliases, search, checks and commands.
-status: draft
----
-
 # Notestradamus phase one spec
 
 ## Summary and goals
@@ -46,7 +39,7 @@ The folder is `docs/` at the repo root unless the person chose private notes (be
 - File names are specific and kebab-case, one topic per file: `checkout-payment-retry-flow.md`, never `notes.md` or `payments.md`.
 - Decision records are numbered so their order shows: `decisions/0007-use-idempotency-keys.md`.
 - Investigations start with the ticket key, or the date when there is none: `investigations/PAY-1423-duplicate-charges.md`.
-- Every markdown file under `docs/` counts as a doc and needs front matter, except `INDEX.md`, `GLOSSARY.md` and anything in a folder starting with `_`. Other tools must not drop their own files, such as generated plans, into `docs/` without front matter, or `check` flags them.
+- Every markdown file under `docs/` counts as a doc and needs details, except `INDEX.md`, `GLOSSARY.md` and anything in a folder starting with `_`. Other tools must not drop their own files, such as generated plans, into `docs/` without them, or `check` flags them.
 - CLAUDE.md and AGENTS.md get two short lines. For reading: "Before searching code to learn how something works, read docs/INDEX.md and open any matching doc." For writing: "When you write a doc about this codebase, use the Notestradamus skill to write and file it."
 
 ### Private notes
@@ -73,23 +66,16 @@ Five types cover the docs that come up in coding work. A doc that mixes two type
 | Decision | One choice, the options weighed and why | Permanent; superseded, never edited away | decisions/ |
 | Status | Where a piece of work stands and what comes next | Updated often, archived when the work ends | status/, then archive/ |
 
-## Front matter template
+## Doc details
 
-Every doc starts with short YAML front matter and ends with a footer, and the skill fills both when it writes or updates the doc.
+Every doc ends with a details block, which the skill fills when it writes or updates the doc. The block is an HTML comment that opens with a `<!-- notestradamus` line, closes with a `-->` line and is the last thing in the file.
 
-```yaml
----
+```
+<!-- notestradamus
 title: Checkout payment retry flow
 type: explainer            # explainer | investigation | plan | decision | status
 summary: How a failed card charge is retried, from the API call to the webhook.
 status: current            # draft | current | outdated | archived
----
-```
-
-The body follows, and then the footer, as the last thing in the file:
-
-```
-<!-- notestradamus
 aliases:                   # other words someone might search with
   - payment retries
   - charge retry
@@ -103,16 +89,17 @@ related:                   # other docs, by path under docs/
 -->
 ```
 
-- The footer is an HTML comment that opens with a `<!-- notestradamus` line and closes with a `-->` line. It holds fields in the same syntax as the front matter, and the tool reads the two as one set.
-- Why two places: GitHub and VS Code's preview show front matter as a table above the doc. With ten aliases and a dozen touched paths in it, that table filled the first screen of every doc. Both hide an HTML comment, so the page now opens with four short rows that a reader wants (title, type, summary, status), and the lists only the tool reads stay out of sight.
-- Any field may sit in either place, so a doc that keeps everything in its front matter is still valid. A field in both places is an error. A footer on its own, with no front matter, doesn't count.
-- The footer must end the file. Text after it is an error, so a section added at the end can't quietly drop the doc's aliases from the index. A block inside a code fence is an example and stays body text.
+- Why a hidden block at the end: the details used to be YAML front matter at the top of the file. GitHub and VS Code's preview show front matter as a table above the doc, and with ten aliases and a dozen touched paths that table filled the first screen of every doc. Both hide an HTML comment, so the page now opens with the doc itself. The table gave a reader little: the title repeats the heading, the type repeats the folder, and the index already carries the summary.
+- The one detail a reader does need is that a doc is outdated or archived. The skill writes that in a line under the heading, with a link to what replaces it or the outcome.
+- The block must end the file. Text after it is an error, so a section added at the end can't quietly drop the doc's details. A block inside a code fence is an example and stays body text.
+- Front matter is an opt-in, for people who read their docs in a tool that uses it, such as Obsidian. `nd init --front-matter` writes the templates with the same details as YAML front matter at the top. The skill writes every doc from a template, so the templates decide the form and no setting is stored. A plain `nd init` in such a folder adds missing templates in the same form.
+- The tool reads both forms, so docs written with front matter stay valid. A doc with both is read as one set, and a field in both places is an error.
 - `summary` is one sentence and becomes the doc's line in the index.
 - `touches` holds repo-relative paths, with folders ending in `/`. `find` uses it to show whether that code has changed since the doc did, and `check` flags a path that no longer exists.
 - `outdated` means known to be wrong but kept for history; agents should not trust it.
 - Older docs may carry `last_checked` or `checked_at_commit`. Both are ignored.
 - Some types add fields: decisions add `supersedes` and `superseded_by`, and investigations add `ticket`. Plans, investigations and status docs add `outcome` when they're archived.
-- Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway. A value that contains `: ` or ends with `:` goes in double quotes; unquoted, it's rejected, as standard YAML rejects it, so editors and GitHub can read every doc's front matter.
+- Every value stays on one line. Multi-line `>` and `|` values are rejected with a clear error, since summaries are one sentence anyway. A value that contains `: ` or ends with `:` goes in double quotes; unquoted, it's rejected, as standard YAML rejects it, so the same details stay valid as front matter.
 - Quote a value or list item that contains a comma or ` #`: `aliases: ["retry, backoff", dunning]`. Inside double quotes, `\"` and `\\` are escapes. Inside single quotes, `''` is an apostrophe and everything else is literal.
 - The templates ship inside the Python package, in `src/notestradamus/templates/`, so `nd init` can copy them into `docs/_templates/` from a `pip` install too. The skill writes docs from `docs/_templates/`, so a team or person can edit their own. When a template is missing, as in a folder set up before `nd init` existed, the skill runs `nd init`, which adds it and keeps every existing file.
 
@@ -123,7 +110,7 @@ related:                   # other docs, by path under docs/
 ```markdown
 # Docs index
 
-Agents: read this first, then open the docs that match. Generated by `notestradamus index` from each doc's front matter; don't edit by hand.
+Agents: read this first, then open the docs that match. Generated by `notestradamus index` from each doc's details block; don't edit by hand.
 
 ## Explainers
 
@@ -138,7 +125,7 @@ Agents: read this first, then open the docs that match. Generated by `notestrada
 - [Retry backoff plan](archive/retry-backoff-plan.md): Shipped in v4.2. `archived`
 ```
 
-- `notestradamus index` rebuilds the index from front matter, so nobody edits it by hand. `notestradamus index --check` fails when the index is out of date, for CI.
+- `notestradamus index` rebuilds the index from each doc's details, so nobody edits it by hand. `notestradamus index --check` fails when the index is out of date, for CI.
 - Outdated docs stay listed with their `outdated` tag, so agents know not to rely on them.
 - Archived docs sit in a short section at the bottom, kept for history but out of the way.
 
@@ -166,7 +153,7 @@ Phase one doesn't try to decide whether a doc is stale. The tool reports what it
 
 `notestradamus check` flags only what is certainly wrong:
 
-- Front matter that is missing or broken, lacks a title, type, summary or status, or has an unknown type or status.
+- Details that are missing or broken, lack a title, type, summary or status, or have an unknown type or status.
 - A path in `touches` that no longer exists. Archived and outdated docs are skipped, since they're history.
 - A doc under `archive/` whose status isn't `archived`, so `check` and the index agree on what's archived.
 
@@ -233,26 +220,27 @@ The plugin already contains the whole repo, including the Python package, so the
 
 Each result shows the doc's path, title and status, then the terms that matched and where, such as `title "retry"` or `alias "membership", via glossary from "subscription"`. A result whose code has changed since the doc did also gets the line described under "Checks and changed code".
 
-When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. When `find` showed commits to that doc's touched files, the agent brings the doc up to date first, since committing the alias edit resets that count. It edits the front matter by hand until the tool can write front matter.
+When a search misses and the right doc turns up later, the agent adds the missed search words to that doc's aliases without asking, runs `nd index`, and lists what it added in its reply. When `find` showed commits to that doc's touched files, the agent brings the doc up to date first, since committing the alias edit resets that count. It edits the details by hand until the tool can write them.
 
 ### Build order
 
 - **Part A, done:** the skill layout above, the trigger words, the writing line in this repo's CLAUDE.md and AGENTS.md, the bundled launcher, `nd find`, and a staleness check based on each doc's own last commit (since dropped, see the next item), with `checked_at_commit` removed from the templates, the skill and this repo's docs. Then `nd init`, `nd where`, `/notestradamus:init`, private notes, the `last_checked` fallback for docs with no commit, and the marketplace file.
 - **Dropping the staleness check, done:** remove it from `check` along with `--max-age`, and remove `last_checked` from the templates, the skill and this repo's docs. Remove the "which docs are stale" workflow from the skill and the claims from the README and the plugin's descriptions. Add the changed-code line to `nd find`. CI stops fetching the full history.
 - **Hooks, done:** the three hooks in "Reliable triggering".
-- **Part B, later:** a front matter editor, `nd new` and `nd archive`.
+- **The details block, done:** docs keep their details in a hidden block at the end of the file, with front matter as an opt-in through `nd init --front-matter`. See "Doc details".
+- **Part B, later:** a details editor, `nd new` and `nd archive`.
 - **Follow-up:** files that belong to a doc, such as a script that reproduces a bug or a query an explainer relies on. Each doc may have a folder of the same name beside it, like `investigations/PAY-1423-duplicate-charges/repro.py`, listed in a new `files:` field. `find` matches their names, `check` flags a listed file that's missing, and the skill saves such scripts there instead of in a scratch folder. Today the tool reads only `.md` files, so a script in the docs folder is neither flagged nor findable.
 
-Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits front matter itself.
+Until Part B lands, the new, update and archive workflows are written instructions: the agent copies the template, moves files with `git mv` and edits the details itself.
 
-`nd init` sets up the docs folder: the folder itself, an `INDEX.md` listing any docs already there, a `GLOSSARY.md` with only its heading, and `_templates/` with one template per type. It never overwrites a file that's already there, reports what it created and what it kept, and is safe to run twice. Type folders appear when their first doc is written, since git doesn't keep empty folders.
+`nd init` sets up the docs folder: the folder itself, an `INDEX.md` listing any docs already there, a `GLOSSARY.md` with only its heading, and `_templates/` with one template per type. It never overwrites a file that's already there, reports what it created and what it kept, and is safe to run twice. The one exception is `--front-matter`, which switches templates that are still exact copies of the shipped ones and reports them as updated. Type folders appear when their first doc is written, since git doesn't keep empty folders.
 
 Adopting the skill in a repo (`/notestradamus:init`):
 
 1. Ask whether the docs are shared in the repo or private notes. For private notes, ask where the folder should go, offering `~/notes/<repo-name>/`, and wait for the answer.
 2. Run `nd init`, or `nd init --private <folder>`.
 3. Find markdown docs outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track: moving committed notes out of a shared repo would delete them for everyone else.
-4. Propose a type, a new file name and front matter for each, and show the list for approval.
+4. Propose a type, a new file name and details for each, and show the list for approval.
 5. Move the approved docs, with `git mv` when they stay in the repo so their history is kept.
 6. Build the index and a first glossary from the docs' aliases.
 7. Add the reading and writing lines: to CLAUDE.md and AGENTS.md for shared docs, asking which to create when neither exists, or to `CLAUDE.local.md` for private notes, with the private steps above. Offer the opt-in line that sends every document request through the skill.
@@ -264,10 +252,10 @@ Whether a plain request starts the skill is the agent's judgment call, so it can
 1. The skill's description lists the words people use for these docs, such as "write up", "document how X works", "postmortem", "RFC", "ADR" and "notes on", so more requests match.
 2. The reading and writing lines in CLAUDE.md and AGENTS.md are always loaded, so agents follow them more reliably than a description match.
 3. The plugin ships three hooks. Claude Code runs them itself, so they fire every time:
-   - After the agent writes or edits a markdown file in the docs folder, a hook checks that file and brings `INDEX.md` up to date. If the file's front matter is missing or broken, the agent is told at once and fixes it, whether or not the skill started.
+   - After the agent writes or edits a markdown file in the docs folder, a hook checks that file and brings `INDEX.md` up to date. If the file's details are missing or broken, the agent is told at once and fixes it, whether or not the skill started.
    - At session start, a hook puts the index itself into context while it's 4,000 characters or less, about 1,000 tokens, so the agent can open the right doc in one step. Above that it puts in one line instead, naming the index and how many docs it lists, so the cost stays flat as docs pile up. It runs again on resume and after compaction, as Claude Code does for every session-start hook.
    - When the agent starts an Explore, Plan or general-purpose helper, a hook gives the helper the same text. Explore and Plan helpers start without CLAUDE.md, and the session-start hook doesn't reach helpers, so without this hook a "how does X work" question handed to one would skip the docs.
-4. `notestradamus check` in CI fails on any doc under `docs/` without valid front matter. This is the last net, and the only one that covers agents without hooks, such as Cursor and Codex.
+4. `notestradamus check` in CI fails on any doc under `docs/` without valid details. This is the last net, and the only one that covers agents without hooks, such as Cursor and Codex.
 
 How the hooks are built:
 
@@ -276,7 +264,7 @@ How the hooks are built:
 - The hooks act only in a folder Notestradamus set up: one whose `INDEX.md` starts with the header `nd index` writes. The plugin is installed once per person, so its hooks run in every repo they open, and many repos have a `docs/` folder that has nothing to do with Notestradamus. The header also tells a generated index apart from a docs site's own `index.md`, which is the same file name on a Mac.
 - "The docs folder" is the one `nd where` reports for the session's repo, so private notes outside the repo are covered. The after-write hook also tries the repo the written file is in, so a doc written into another set-up repo is still checked.
 - The after-write hook says nothing for a file outside the docs folder, or for `INDEX.md`, `GLOSSARY.md` and `_templates/`.
-- The after-write hook checks front matter only, the same rules `nd check` applies for malformed docs.
+- The after-write hook checks the doc's details only, the same rules `nd check` applies for malformed docs.
 - The after-write hook rebuilds `INDEX.md` itself when it no longer matches the docs, and tells the agent in one line that it did. A new doc always leaves the index out of date for a moment, so reporting that instead would be a complaint on every new doc.
 - The session-start text names the docs folder in full, because the index's links are relative to it, and says the index is already loaded, so the agent doesn't read `INDEX.md` a second time. The hook says nothing when the index lists no docs.
 - Messages reach the agent as extra context, beside the write's result or at the start of the session or helper. The person doesn't see an error.
@@ -311,6 +299,10 @@ To keep that path open, phase one keeps `touches` repo-relative and `related` as
 - [x] One skill installed per person across all repos, or a copy checked into each repo? Resolved: one install per person, as a Claude Code plugin.
 
 <!-- notestradamus
+title: Notestradamus phase one spec
+type: plan
+summary: What phase one of Notestradamus covers, from folder layout and doc details to aliases, search, checks and commands.
+status: draft
 aliases:
   - spec
   - design doc

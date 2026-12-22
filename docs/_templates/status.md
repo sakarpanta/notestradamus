@@ -1,11 +1,3 @@
----
-title:
-type: status
-summary:
-outcome:
-status: draft
----
-
 # Title
 
 ## Where it stands
@@ -17,7 +9,12 @@ status: draft
 ## Blocked on
 
 <!-- notestradamus
+title:
+type: status
+summary:
+status: draft
 aliases: []
 touches: []
 related: []
+outcome:
 -->

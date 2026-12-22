@@ -1,6 +1,6 @@
 ---
 name: notestradamus
-description: "Use when writing, filing, finding or updating working docs in a codebase: how-it-works explainers, bug investigations and postmortems, feature plans and RFCs, decision records (ADRs), and status notes. Also use before searching code to learn how something works, and when someone asks to write up or document how X works, take notes on the code, triage a bug, or record a decision. Files docs under docs/ with front matter and aliases, keeps docs/INDEX.md current, finds docs by any name through aliases and a glossary, and shows when a doc's code has changed since the doc was written."
+description: "Use when writing, filing, finding or updating working docs in a codebase: how-it-works explainers, bug investigations and postmortems, feature plans and RFCs, decision records (ADRs), and status notes. Also use before searching code to learn how something works, and when someone asks to write up or document how X works, take notes on the code, triage a bug, or record a decision. Files docs under docs/ with a summary, status and aliases, keeps docs/INDEX.md current, finds docs by any name through aliases and a glossary, and shows when a doc's code has changed since the doc was written."
 ---
 
 # Notestradamus
@@ -12,10 +12,10 @@ Keeps a codebase's working docs in one place, findable by any name, and shows wh
 The tool ships inside this skill. Run it from the repo root as `<this skill's base folder>/scripts/nd <command>`, written `nd` below. Every command works on the docs folder that `nd where` prints: `docs/` in the repo, or a private notes folder outside it. `docs/` below means that folder.
 
 - `nd where`: the docs folder in use and where that choice came from. Exits 1 when the folder is missing.
-- `nd init [--private <folder>]`: set up the docs folder, keeping any file already there. `--private` keeps the notes in a folder outside the repo and saves that choice in this clone's git settings.
+- `nd init [--private <folder>] [--front-matter]`: set up the docs folder, keeping any file already there. `--private` keeps the notes in a folder outside the repo and saves that choice in this clone's git settings. `--front-matter` is for a person who reads their docs in a tool that uses YAML front matter, such as Obsidian: the templates then hold their details at the top.
 - `nd find <words> [--json] [--limit N] [--all]`: the docs that best match a question, and why each matched. A result may add how many commits its touched files have had since the doc last changed. `--all` includes archived docs.
-- `nd index`: rebuild `docs/INDEX.md` from front matter. `nd index --check` exits 1 when it's out of date.
-- `nd check [--json]`: docs with broken front matter, a touched path that no longer exists, or the wrong status for `archive/`.
+- `nd index`: rebuild `docs/INDEX.md` from each doc's details. `nd index --check` exits 1 when it's out of date.
+- `nd check [--json]`: docs with broken details, a touched path that no longer exists, or the wrong status for `archive/`.
 
 ## Before searching code
 
@@ -34,25 +34,25 @@ When a search missed and the right doc turned up another way, add the missed sea
 1. Pick the type: explainer, investigation, plan, decision or status. Split a doc that mixes types into two, linked through `related`.
 2. Copy the matching template from `docs/_templates/` into the type's folder under `docs/`. When `nd where` reports the folder missing, follow "Setting up a repo" first. When only the template is missing, run `nd init`, which adds it and keeps every existing file.
 3. Name the file specifically, in kebab-case, one topic per file. Number decisions (`0007-...`). Start investigations with the ticket key, or the date when there is none.
-4. Fill the front matter: `summary` in one sentence and `status`. Then fill the `<!-- notestradamus` footer, which stays the last thing in the file: 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, and `related` docs. Keep every value on one line, and wrap it in double quotes when it contains `: ` or ends with `:`, which YAML would read as a nested key.
+4. Fill the details block, the `<!-- notestradamus` comment that stays the last thing in the file: `title`, `summary` in one sentence, `status`, 3 to 10 `aliases` (synonyms, code names, team shorthand, symptoms, abbreviations), `touches` as repo-relative paths with folders ending in `/`, and `related` docs. Keep every value on one line, and wrap it in double quotes when it contains `: ` or ends with `:`, which YAML would read as a nested key. A template that starts with `---` holds its details there; fill them in place.
 5. Run `nd index`, and add any new shared terms to `docs/GLOSSARY.md` as `- term = synonym = synonym`.
 
 ## Updating a doc
 
 1. Re-read every path in the doc's `touches`, and its recent history with `git log -- <touches>`.
-2. Edit the body, `touches` and `status` to match the code as it is now.
+2. Edit the body, `touches` and `status` to match the code as it is now. When you set `status: outdated`, say so in a line under the heading, with a link to what replaces it: readers can't see the details block.
 3. Run `nd index`.
 
 ## Checking docs
 
-Run `nd check`. Report each finding and offer to fix it: front matter by editing the doc, and a touched path that no longer exists by finding where that code went, through "Updating a doc". A check reports only.
+Run `nd check`. Report each finding and offer to fix it: a doc's details by editing the doc, and a touched path that no longer exists by finding where that code went, through "Updating a doc". A check reports only.
 
 ## Archiving a doc
 
 When a plan ships or is dropped, an investigation is resolved, or status work ends:
 
 1. Move the doc into `docs/archive/`, with `git mv` when the docs are in the repo.
-2. Set `status: archived` and add `outcome`, one line on how it ended.
+2. Set `status: archived` and add `outcome`, one line on how it ended. Repeat that line under the heading, where readers see it.
 3. Run `nd index`.
 
 ## Setting up a repo
@@ -60,7 +60,7 @@ When a plan ships or is dropped, an investigation is resolved, or status work en
 1. Ask whether the docs are shared in the repo or private notes that only this person sees. For private notes, also ask where the folder should go, offering `~/notes/<repo-name>/` as the default, and wait for the answer before step 2. A folder given with the request is that answer.
 2. Run `nd where`. When it names `git config notestradamus.docs` and the person chose shared docs, ask before removing that setting with `git config --unset notestradamus.docs`; the notes folder itself stays. Then run `nd init`, or `nd init --private <folder>`, and report what it created and kept.
 3. Find markdown files outside the docs folder that look like working notes, plans or explainers. For private notes, offer only files git doesn't track (`git ls-files --others --exclude-standard`): moving committed notes out of a shared repo deletes them for everyone else.
-4. Propose a type, a new file name and front matter for each, and show the list for approval.
+4. Propose a type, a new file name and details for each, and show the list for approval.
 5. Move the approved files, with `git mv` when they stay in the repo so their history is kept.
 6. Run `nd index`, and start `docs/GLOSSARY.md` from the shared terms in the docs' aliases.
 7. Add the reading and writing lines, naming the docs folder as `nd where` prints it: "Before searching code to learn how something works, read <folder>/INDEX.md and open any matching doc." and "When you write a doc about this codebase, use the Notestradamus skill to write and file it."

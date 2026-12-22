@@ -169,6 +169,22 @@ class CliTests(unittest.TestCase):
         self.assertIn("kept docs/INDEX.md", out)
         self.assertNotIn("created", out)
 
+    def test_init_front_matter_writes_templates_with_front_matter(self):
+        code, out = self.run_cli("init", "--front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertIn("created docs/_templates/plan.md", out)
+        self.assertTrue((self.repo / "docs/_templates/plan.md").read_text(encoding="utf-8").startswith("---\n"))
+        (self.repo / "docs/_templates/plan.md").unlink()
+        self.run_cli("init")
+        self.assertTrue((self.repo / "docs/_templates/plan.md").read_text(encoding="utf-8").startswith("---\n"))
+
+    def test_init_front_matter_reports_switched_templates(self):
+        self.run_cli("init")
+        code, out = self.run_cli("init", "--front-matter")
+        self.assertEqual(code, 0, out)
+        self.assertIn("updated docs/_templates/plan.md", out)
+        self.assertIn("kept docs/INDEX.md", out)
+
     def test_init_private_then_where(self):
         outside = tempfile.TemporaryDirectory()
         self.addCleanup(outside.cleanup)

@@ -1,12 +1,3 @@
----
-title:
-type: investigation
-summary:
-ticket:
-outcome:
-status: draft
----
-
 # Title
 
 ## Symptoms
@@ -18,7 +9,13 @@ status: draft
 ## Fix and follow-ups
 
 <!-- notestradamus
+title:
+type: investigation
+summary:
+status: draft
 aliases: []
 touches: []
 related: []
+ticket:
+outcome:
 -->

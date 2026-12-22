@@ -53,7 +53,7 @@ def _or(words) -> str:
 
 def post_write(payload: dict) -> str | None:
     """After the agent writes a file: when it's a doc in a set-up docs folder,
-    rebuild INDEX.md if it no longer matches, and report broken front matter."""
+    rebuild INDEX.md if it no longer matches, and report broken details."""
     tool_input = payload.get("tool_input")
     file = tool_input.get("file_path") if isinstance(tool_input, dict) else None
     if not isinstance(file, str) or not file.lower().endswith(".md") or not Path(file).is_absolute():
@@ -83,12 +83,12 @@ def post_write(payload: dict) -> str | None:
             index_path.write_text(new, encoding="utf-8")
             lines.append(f"Notestradamus: rebuilt {index_path} to match the docs.")
     except OSError:
-        pass  # a read-only index stays as it is; the front matter report still goes out
+        pass  # a read-only index stays as it is; the report on the doc still goes out
     if problems:
         lines.append(
-            f"Notestradamus: {file} isn't a valid doc yet: {'; '.join(problems)}. Fix its front matter now. "
-            f"Every doc in {folder} needs title, type ({_or(TYPES)}), summary and status ({_or(STATUSES)}); "
-            f"{folder}/_templates/ has a template for each type.")
+            f"Notestradamus: {file} isn't a valid doc yet: {'; '.join(problems)}. Fix its details now. "
+            f"Every doc in {folder} needs title, type ({_or(TYPES)}), summary and status ({_or(STATUSES)}), "
+            f"laid out as the templates in {folder}/_templates/ show.")
     return "\n".join(lines) or None
 
 

@@ -1,10 +1,3 @@
----
-title:
-type: explainer
-summary:
-status: draft
----
-
 # Title
 
 ## What it does
@@ -16,6 +9,10 @@ status: draft
 ## Gotchas
 
 <!-- notestradamus
+title:
+type: explainer
+summary:
+status: draft
 aliases: []
 touches: []
 related: []
