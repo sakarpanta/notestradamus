@@ -1,14 +1,66 @@
-# Notestradamus
+# ***Notes***tradamus 🧙‍♂️
 
-Notestradamus is a Claude skill that organizes the docs you and your AI agents write while working in a codebase: flow explainers, bug triage notes, feature plans, decisions and status notes. It files them in one predictable place and gives each one aliases, so an agent finds the right doc even when it searches with different words.
+A Claude Code plugin that files the docs you and Claude write about a codebase, and gets Claude to read them before it searches the code.
 
-Each doc also lists the code it describes, so Notestradamus can tell you when that code has changed since the doc was written. It can't tell you whether the doc is still right; that takes a read of the code.
+## Why
 
-[![CI](https://github.com/sakarpanta/notestradamus/actions/workflows/ci.yml/badge.svg)](https://github.com/sakarpanta/notestradamus/actions/workflows/ci.yml)
+Claude writes useful docs as it works: how a flow works, what caused a bug, the plan for a feature. Then they get lost:
 
-## Status
+- They land wherever that session put them, under names like `NOTES.md`.
+- The next session doesn't know they exist, so Claude works it all out from the code again, or you explain it again.
+- A search for "charged twice" misses the doc titled "duplicate charges".
 
-Early. The skill, its command skills, the templates, three hooks and a zero-dependency tool for set-up, the index, search and doc checks work today. The phase one spec is in [docs/plans/phase-one-spec.md](docs/plans/phase-one-spec.md).
+Notestradamus gives every doc one place, one line in an index, and a list of the other words people search with. Claude gets that index at the start of each session, or a pointer to it once it grows long.
+
+## Example
+
+Before, the notes sit wherever each one was written:
+
+```text
+shop-api/
+├── NOTES.md
+├── retry-flow.md
+├── plan_v2_FINAL.md
+└── src/
+    └── payments/
+        └── duplicate-charges-TODO.md
+```
+
+`/notestradamus:init` proposes a type and a specific name for each one. Once you approve the list, they're filed by type and listed in one index:
+
+```text
+shop-api/
+├── docs/
+│   ├── INDEX.md
+│   ├── GLOSSARY.md
+│   ├── explainers/
+│   │   └── checkout-payment-retry-flow.md
+│   ├── investigations/
+│   │   └── PAY-1423-duplicate-charges.md
+│   ├── plans/
+│   │   └── retry-backoff.md
+│   ├── decisions/
+│   │   └── 0001-use-idempotency-keys.md
+│   └── _templates/
+└── src/
+    └── payments/
+```
+
+For each doc, `docs/INDEX.md` records its title, a one-line summary and its aliases, the other words someone might search with:
+
+```text
+PAY-1423 duplicate charges
+  Why some customers were billed twice after a webhook timeout.
+  Aliases: charged twice, double billing, card declined twice
+```
+
+The aliases are why a question finds the doc when it shares no words with the title:
+
+```console
+$ nd find why was the customer charged twice
+docs/investigations/PAY-1423-duplicate-charges.md: ...
+  summary "customer"; alias "charged"; alias "twice"; summary "twice"
+```
 
 ## Install
 
@@ -22,6 +74,10 @@ In Claude Code:
 On Claude Code 2.1.275 or later, `/plugin install notestradamus --marketplace sakarpanta/notestradamus` does both in one step. To try a local copy for one session, run `claude --plugin-dir <path to this repo>`.
 
 Then run `/notestradamus:init` in a repo to set it up.
+
+## Status
+
+Early. The skill, its command skills, the templates, three hooks and a zero-dependency tool for set-up, the index, search and doc checks work today. The phase one spec is in [docs/plans/phase-one-spec.md](docs/plans/phase-one-spec.md).
 
 ## Skill commands
 
