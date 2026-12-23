@@ -1,4 +1,4 @@
-# Notestradamus
+# ***Notes***tradamus 🧙‍♂️
 
 A Claude Code plugin that files the docs you and Claude write about a codebase, and gets Claude to read them before it searches the code.
 
