@@ -2,8 +2,6 @@
 
 A Claude Code plugin that files the docs you and Claude write about a codebase, and gets Claude to read them before it searches the code.
 
-[![CI](https://github.com/sakarpanta/notestradamus/actions/workflows/ci.yml/badge.svg)](https://github.com/sakarpanta/notestradamus/actions/workflows/ci.yml)
-
 ## Why
 
 Claude writes useful docs as it works: how a flow works, what caused a bug, the plan for a feature. Then they get lost:
