@@ -121,7 +121,7 @@ notestradamus check --json   # the same, as JSON for agents and scripts
 
 ## Private notes
 
-To keep your own notes on a repo you share, with nothing committed to it, run `/notestradamus:init` and choose private notes, or run `nd init --private ~/notes/<repo-name>`. The notes live in that folder, outside the repo. The path is saved in the clone's own git settings (`git config notestradamus.docs`), which are never committed, and `nd where` prints it when you forget. The skill adds its reading and writing lines to `CLAUDE.local.md`, kept out of git through the clone's personal ignore list (`.git/info/exclude` in a plain clone). To go back to shared docs, run `git config --unset notestradamus.docs`; the notes folder is left as it is.
+To keep your own notes on a repo you share, with nothing committed to it, run `/notestradamus:init` and choose private notes, or run `nd init --private ~/notes/<repo-name>`. Any folder outside the repo works; `~/notes/<repo-name>` is just the default. Use a separate folder for each repo, since each has its own index. The path is saved in the clone's own git settings (`git config notestradamus.docs`), which are never committed, and `nd where` prints it when you forget. The skill adds its reading and writing lines to `CLAUDE.local.md`, kept out of git through the clone's personal ignore list (`.git/info/exclude` in a plain clone). To go back to shared docs, run `git config --unset notestradamus.docs`; the notes folder is left as it is.
 
 ## Hooks
 
