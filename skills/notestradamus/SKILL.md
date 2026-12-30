@@ -39,7 +39,7 @@ When a search missed and the right doc turned up another way, add the missed sea
 
 ## Other skills' docs
 
-When another skill's instructions say where to save its file, such as a plan under `docs/superpowers/plans/`, save it there and leave it without details: that skill reads it back from that path. List the folder once in `docs/.notestradamus-ignore`, one folder per line ending in `/`, relative to the docs folder, and tell the person you did. `nd check`, the index and the after-write hook then skip it, and `nd find` still searches it.
+When another skill's instructions say where to save its file, such as a plan under `docs/superpowers/plans/`, save it there and leave it without details: that skill reads it back from that path. When the folder holds only that skill's files, list it once in `docs/.notestradamus-ignore`, one folder per line ending in `/`, relative to the docs folder. When it also holds this repo's own docs, such as `docs/plans/`, list only that file, so the other docs there stay checked and indexed. Tell the person what you added. `nd check`, the index and the after-write hook then skip it, and `nd find` still searches it.
 
 ## Updating a doc
 

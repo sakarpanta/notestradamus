@@ -164,6 +164,8 @@ class SkillTests(unittest.TestCase):
         self.assertEqual(skill.count("and no other skill says where to save it, use the Notestradamus skill"), 2)
         for text in (".notestradamus-ignore", "no valid details"):
             self.assertIn(text, skill)
+        section = skill.split("\n## Other skills' docs\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("list only that file", section)  # never a folder that holds this repo's own docs
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         section = readme.split("\n## Using it with other plugins\n", 1)[1].split("\n## ", 1)[0]
         for text in (".notestradamus-ignore", "nd find", "no other skill says where to save it"):
