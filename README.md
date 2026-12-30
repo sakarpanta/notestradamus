@@ -101,6 +101,16 @@ docs/investigations/PAY-1423-duplicate-charges.md: ...
 
 You don't run any of this yourself. Claude does it when you ask a question.
 
+## What if a doc is out of date?
+
+No tool can tell you whether a doc is still true, and Notestradamus doesn't pretend to. It tells Claude when to stop trusting one:
+
+- **The code changed.** Each doc lists the files it's about. When those files have newer commits than an explainer or status doc, the search result says so: "3 commits to the touched files since this doc last changed; confirm against the code". Claude then reads the code before it relies on the doc.
+- **The code is gone.** `nd check` fails when a doc points at a file that no longer exists. Run it in CI and that can't go unnoticed.
+- **The work is finished.** Shipped plans and closed investigations move to the archive and drop out of search. A doc that's been replaced is marked `outdated`, and Claude treats it as history.
+
+To bring a doc up to date, run `/notestradamus:update`. Claude re-reads the files the doc is about and rewrites what no longer matches.
+
 ## Install
 
 In Claude Code:
@@ -141,13 +151,13 @@ For your own notes on a repo you share, with nothing committed to it.
 
 ## Using it with other plugins
 
-Other plugins save docs in `docs/` too: Superpowers under `docs/superpowers/`, Matt Pocock's skills under `docs/adr/` and `docs/agents/`. Notestradamus never edits or moves those files.
+Other plugins and skills save docs in `docs/` too, in their own folders and their own layout. Notestradamus never edits or moves those files.
 
 - **They're still found.** `nd find` searches them by heading, file name and text. A result marked `no valid details` just has no summary or status.
 - **They're not checked.** List the other plugin's folder in `docs/.notestradamus-ignore`, one per line, and `nd check`, the index and the hooks skip it:
 
   ```text
-  superpowers/
+  specs/
   adr/
   ```
 
@@ -156,11 +166,6 @@ Other plugins save docs in `docs/` too: Superpowers under `docs/superpowers/`, M
 - **To hide a folder from search as well,** start its name with `_`.
 - **Who writes the plan?** "Write a plan" can start either plugin's skill; Claude picks. Notestradamus only steps in when "no other skill says where to save it".
 - **With private notes,** only the notes folder is searched, so other plugins' docs in the repo aren't found.
-
-Upgrading from 0.3.0:
-
-- Add the words "and no other skill says where to save it" to the Notestradamus writing line in `CLAUDE.md` and `AGENTS.md`. Without them, Claude may file another plugin's plan where that plugin won't look.
-- If `nd index --check` fails, run `nd index` once. The index now lists only docs with complete details.
 
 ## Hooks
 
@@ -204,8 +209,6 @@ notestradamus check          # list docs that are malformed or point at code tha
 - details that are missing, broken, or lack a title, type, summary or status,
 - a path in the doc's `touches` that no longer exists (archived and outdated docs are exempt),
 - a doc under `archive/` whose status isn't `archived`.
-
-`find` also tells you when a doc's code has moved on, with a line like "3 commits to the touched files since this doc last changed; confirm against the code". It doesn't judge whether the doc is wrong; it tells you to look.
 
 ## What's in a doc
 
