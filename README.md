@@ -46,6 +46,29 @@ shop-api/
     └── payments/
 ```
 
+Or keep them to yourself. Choose private notes and name a folder, and the same layout goes there, with nothing committed to the repo:
+
+```text
+~/notes/shop-api/
+├── INDEX.md
+├── GLOSSARY.md
+├── explainers/
+│   └── checkout-payment-retry-flow.md
+├── investigations/
+│   └── PAY-1423-duplicate-charges.md
+├── plans/
+│   └── retry-backoff.md
+├── decisions/
+│   └── 0001-use-idempotency-keys.md
+└── _templates/
+
+shop-api/
+└── src/
+    └── payments/
+```
+
+Any folder outside the repo works; see [Private notes](#private-notes).
+
 For each doc, `docs/INDEX.md` records its title, a one-line summary and its aliases, the other words someone might search with:
 
 ```text
