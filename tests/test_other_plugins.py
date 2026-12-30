@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -67,6 +68,26 @@ class FindTests(Case):
     def test_heading_inside_a_code_fence_is_not_the_title(self):
         write(self.repo, "docs/notes/x.md", "```sh\n# install\n```\n\n# Real heading\n")
         self.assertEqual(load(self.docs)[-1].title, "Real heading")
+
+    def test_heading_may_be_indented_up_to_three_spaces_or_use_a_tab(self):
+        for text, title in (("   # Use Postgres\n", "Use Postgres"), ("#\tUse Postgres\n", "Use Postgres"),
+                            ("    # not a heading\n", "x")):  # four spaces make it a code block
+            write(self.repo, "docs/notes/x.md", text)
+            self.assertEqual(load(self.docs)[-1].title, title, repr(text))
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "needs a file the user can't read")
+    def test_a_file_that_cannot_be_read_does_not_stop_the_others(self):
+        write(self.repo, "docs/adr/locked.md", ADR)
+        write(self.repo, "docs/adr/0001-use-postgres.md", ADR)
+        locked = self.docs / "adr" / "locked.md"
+        locked.chmod(0)
+        self.assertEqual(self.paths("postgres"), ["adr/0001-use-postgres.md"])
+        code, out = self.run_cli("check")
+        self.assertEqual(code, 1)
+        self.assertIn("adr/locked.md: can't be read", out)
+        write(self.repo, f"docs/{IGNORE_FILE}", "adr/\n")
+        self.assertEqual(self.run_cli("check")[0], 0)
+        self.assertEqual(self.run_cli("index")[0], 0)
 
     def test_finds_a_doc_whose_details_are_broken(self):
         write(self.repo, "docs/explainers/ledger.md", "# Ledger export\n\n<!-- notestradamus\ntitle Ledger\n-->\n")

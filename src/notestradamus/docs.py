@@ -24,7 +24,7 @@ class Doc:
     error: str | None = None
     body: str = ""
     heading: str | None = None  # the first heading, kept when the details give no title
-    readable: bool = True  # False for a file that isn't UTF-8
+    readable: bool = True  # False for a file that isn't UTF-8 or can't be opened
     ignored: bool = False  # listed in the ignore file: searched, but not checked or indexed
 
     @property
@@ -115,7 +115,8 @@ def _heading(text: str) -> str | None:
     for _, line in _outside_fences(lines, start):
         if line.strip() == BLOCK_OPEN:
             break
-        title = re.sub(r"\s+#+\s*$", "", line[2:]).strip() if line.startswith("# ") else ""
+        match = re.match(r" {0,3}#[ \t]+(.*)", line)  # markdown allows three spaces before, a tab after
+        title = re.sub(r"\s+#+\s*$", "", match.group(1)).strip() if match else ""
         if title:
             return title
     return None
@@ -137,6 +138,9 @@ def load(docs_dir: Path) -> list[Doc]:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             docs.append(Doc(rel, {}, "not UTF-8; save it as UTF-8", readable=False, ignored=skip))
+            continue
+        except OSError as exc:  # no permission, say; the other docs still load
+            docs.append(Doc(rel, {}, f"can't be read: {exc.strerror}", readable=False, ignored=skip))
             continue
         try:
             meta, body = split(text)
