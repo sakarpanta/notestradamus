@@ -167,7 +167,7 @@ Upgrading from 0.3.0:
 Three hooks do the work, so nothing depends on Claude remembering the skill:
 
 - **At session start,** Claude gets the docs index. A long index (over 4,000 characters) is swapped for one line naming `INDEX.md`, so the cost stays small.
-- **When Claude hands a question to a helper,** the helper gets the same text. Helpers start without `CLAUDE.md`.
+- **When Claude hands a question to an Explore, Plan or general-purpose helper,** the helper gets the same text. Those helpers start without `CLAUDE.md`.
 - **After Claude writes a doc,** its details are checked and `INDEX.md` is rebuilt. Problems go straight back to Claude to fix.
 
 Good to know:
@@ -202,7 +202,7 @@ notestradamus check          # list docs that are malformed or point at code tha
 `check` flags only what is certainly wrong:
 
 - details that are missing, broken, or lack a title, type, summary or status,
-- a path in the doc's `touches` that no longer exists (archived docs are exempt),
+- a path in the doc's `touches` that no longer exists (archived and outdated docs are exempt),
 - a doc under `archive/` whose status isn't `archived`.
 
 `find` also tells you when a doc's code has moved on, with a line like "3 commits to the touched files since this doc last changed; confirm against the code". It doesn't judge whether the doc is wrong; it tells you to look.
