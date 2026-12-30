@@ -13,7 +13,7 @@ from .check import check
 from .docs import load
 from .find import describe, find, load_glossary
 from .hooks import run
-from .index import is_current, rebuild, render
+from .index import is_current, listed, rebuild, render
 from .location import resolve, show, toplevel
 from .scaffold import private_folder, scaffold, set_private
 
@@ -63,7 +63,8 @@ def _find(args, docs, docs_dir, repo) -> int:
         print(json.dumps([{
             "doc": show(docs_dir / r.doc.path, repo),
             "title": r.doc.title,
-            "status": r.doc.meta.get("status"),
+            "valid": r.doc.valid,
+            "status": r.doc.meta.get("status") if r.doc.valid else None,
             "score": r.score,
             "matches": [{"term": h.term.text, "field": h.field, "via": h.term.via} for h in r.hits],
             **({} if count is None else {"changed_since": count}),
@@ -71,7 +72,7 @@ def _find(args, docs, docs_dir, repo) -> int:
     elif not results:
         print(f"no docs match '{query}'", file=sys.stderr)
     for r, count in [] if args.json else zip(results, counts):
-        status = r.doc.meta.get("status")
+        status = r.doc.meta.get("status") if r.doc.valid else "no valid details"
         warning = " — outdated, don't rely on it" if status == "outdated" else ""
         print(f"{show(docs_dir / r.doc.path, repo)}: {r.doc.title} ({status}, score {r.score:g}){warning}")
         print("  " + "; ".join(describe(h) for h in r.hits))
@@ -133,7 +134,7 @@ def main(argv=None) -> int:
             print("INDEX.md is up to date")
             return 0
         _, docs = rebuild(docs_dir, docs)
-        print(f"wrote {show(index_path, repo)} with {sum(1 for d in docs if not d.error)} docs")
+        print(f"wrote {show(index_path, repo)} with {len(listed(docs))} docs")
         return 0
 
     if args.command == "find":
@@ -146,7 +147,7 @@ def main(argv=None) -> int:
         for f in findings:
             print(f"{show(docs_dir / f.doc, repo)}: {f.reason}")
     else:
-        print(f"all {len(docs)} docs are valid")
+        print(f"all {sum(1 for d in docs if not d.ignored)} docs are valid")
     return 1 if findings else 0
 
 

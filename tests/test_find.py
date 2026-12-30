@@ -92,8 +92,9 @@ class FindTests(unittest.TestCase):
         self.assertEqual(find([archived, filed], "retry", []), [])
         self.assertEqual(len(find([archived, filed], "retry", [], include_archived=True)), 2)
 
-    def test_skips_docs_with_errors(self):
-        self.assertEqual(find([Doc(Path("x.md"), {}, "no details", body="retry")], "retry", []), [])
+    def test_searches_docs_without_details_but_not_unreadable_ones(self):
+        self.assertEqual(len(find([Doc(Path("x.md"), {}, "no details", body="retry")], "retry", [])), 1)
+        self.assertEqual(find([Doc(Path("retry.md"), {}, "not UTF-8; save it as UTF-8", readable=False)], "retry", []), [])
 
 
 class GlossaryTests(unittest.TestCase):

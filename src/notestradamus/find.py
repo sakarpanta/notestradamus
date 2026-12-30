@@ -91,7 +91,7 @@ def _archived(doc: Doc) -> bool:
 def _hits(doc: Doc, term: Term) -> list[Hit]:
     pattern = _pattern(term.text, whole=False)
     hits = []
-    if pattern.search(doc.title):
+    if pattern.search(doc.search_title):
         hits.append(Hit(term, "title"))
     elif any(pattern.search(str(a)) for a in doc.list_field("aliases")):
         hits.append(Hit(term, "alias"))
@@ -104,11 +104,12 @@ def _hits(doc: Doc, term: Term) -> list[Hit]:
 
 def find(docs: list[Doc], query: str, glossary: list[list[str]], include_archived: bool = False) -> list[Result]:
     """Score every doc against the query, best first, then by path. Docs that
-    score nothing, have broken details or are archived (unless asked) are left out."""
+    score nothing, can't be read or are archived (unless asked) are left out. A doc
+    without valid details is searched by its heading, file name and text."""
     query_terms = terms(query, glossary)
     results = []
     for doc in docs:
-        if doc.error or (_archived(doc) and not include_archived):
+        if not doc.readable or (_archived(doc) and not include_archived):
             continue
         hits = [h for t in query_terms for h in _hits(doc, t)]
         score = sum(WEIGHTS[h.field] * (0.5 if h.term.via else 1) for h in hits)

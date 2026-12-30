@@ -128,8 +128,8 @@ class PostWriteTests(HookCase):
         text = doc().replace("status: current", "status: done").replace("summary: How retry flow works.\n", "")
         path = write(self.repo, "docs/explainers/retry-flow.md", text)
         message = post_write(self.wrote(path))
-        self.assertIn("rebuilt", message.splitlines()[0])
-        self.assertIn("isn't a valid doc yet: missing 'summary'; unknown status 'done'.", message.splitlines()[1])
+        self.assertIn("isn't a valid doc yet: missing 'summary'; unknown status 'done'.", message)
+        self.assertNotIn("retry-flow.md", self.index())  # listed once its details are valid
 
     def test_silent_and_no_rebuild_for_files_that_are_not_docs(self):
         self.set_up_docs()

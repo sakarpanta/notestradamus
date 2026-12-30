@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .docs import Doc
+from .docs import IGNORE_FILE, Doc, in_other_folder
 
 
 @dataclass
@@ -18,10 +18,16 @@ class Finding:
 def check(repo: Path, docs: list[Doc]) -> list[Finding]:
     """Flag each doc's problems with its details, a doc under ``archive/`` whose status
     isn't ``archived``, and touched paths that no longer exist in docs that aren't
-    archived or outdated."""
+    archived or outdated. Docs listed in the ignore file are skipped."""
     findings: list[Finding] = []
     for doc in docs:
-        findings += [Finding(doc.path, problem) for problem in doc.problems()]
+        if doc.ignored:
+            continue
+        problems = doc.problems()
+        if problems and in_other_folder(doc.path):  # likely another tool's file: name the way out
+            problems[0] += (f" (if another tool owns {doc.path.parts[0]}/, add the line {doc.path.parts[0]}/"
+                            f" to {IGNORE_FILE} in the docs folder)")
+        findings += [Finding(doc.path, problem) for problem in problems]
         if doc.error:
             continue
         status = doc.meta.get("status")

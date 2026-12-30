@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .docs import TYPES, STATUSES, is_doc, load
+from .docs import IGNORE_FILE, TYPES, STATUSES, in_other_folder, is_doc, load
 from .index import is_generated, rebuild
 from .location import resolve, toplevel
 
@@ -37,7 +37,10 @@ def index_context(payload: dict) -> str | None:
     text = index_path.read_text(encoding="utf-8")
     count = sum(1 for line in text.splitlines() if line.startswith("- ["))
     if not count:
-        return None
+        if not any(d.readable for d in load(folder)):
+            return None
+        return (f"Notestradamus: {folder} has markdown docs that its index doesn't list. Before searching code to "
+                "learn how something works, run `nd find <words>` from the Notestradamus skill and open the docs that match.")
     if len(text) <= CAP:
         return (f"Notestradamus: this repo's docs index, loaded from {index_path}. "
                 "This is the whole file, so don't read it again. "
@@ -53,12 +56,16 @@ def _or(words) -> str:
 
 def post_write(payload: dict) -> str | None:
     """After the agent writes a file: when it's a doc in a set-up docs folder,
-    rebuild INDEX.md if it no longer matches, and report broken details."""
+    rebuild INDEX.md if it no longer matches, and report broken details. A file
+    the ignore file lists is left alone; writing the ignore file itself only
+    rebuilds the index."""
     tool_input = payload.get("tool_input")
     file = tool_input.get("file_path") if isinstance(tool_input, dict) else None
-    if not isinstance(file, str) or not file.lower().endswith(".md") or not Path(file).is_absolute():
+    if not isinstance(file, str) or not Path(file).is_absolute():
         return None
     written = Path(file)
+    if written.name != IGNORE_FILE and not file.lower().endswith(".md"):
+        return None
     starts = [Path(c) for c in (payload.get("cwd"),) if isinstance(c, str) and c] + [written.parent]
     for start in starts:
         folder = docs_folder(start)
@@ -71,18 +78,28 @@ def post_write(payload: dict) -> str | None:
         break
     else:
         return None
-    if not is_doc(rel):
+    if not (is_doc(rel) or rel == Path(IGNORE_FILE)):
         return None
     lines = []
     docs = load(folder)
-    problems = next((d.problems() for d in docs if d.path == rel), [])
+    doc = next((d for d in docs if d.path == rel), None)
+    if doc and doc.ignored:
+        return None
+    problems = doc.problems() if doc else []
     index_path = folder / "INDEX.md"
     try:
         if rebuild(folder, docs)[0]:
             lines.append(f"Notestradamus: rebuilt {index_path} to match the docs.")
     except Exception:
         pass  # whatever stops the rebuild, such as a read-only index, the report on the doc still goes out
-    if problems:
+    if problems and in_other_folder(rel):  # likely another skill's file: don't push our details onto it
+        lines.append(
+            f"Notestradamus: {file} has no valid details: {'; '.join(problems)}. "
+            "If you wrote it there because another skill's instructions said to, leave the file as it is, "
+            f"add the line {rel.parts[0]}/ to {folder}/{IGNORE_FILE} and say so in your reply. "
+            "Never list a folder of this repo's own docs there. "
+            f"Otherwise fix its details now, laid out as the templates in {folder}/_templates/ show.")
+    elif problems:
         lines.append(
             f"Notestradamus: {file} isn't a valid doc yet: {'; '.join(problems)}. Fix its details now. "
             f"Every doc in {folder} needs title, type ({_or(TYPES)}), summary and status ({_or(STATUSES)}), "
