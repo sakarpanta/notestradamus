@@ -130,9 +130,9 @@ class SkillTests(unittest.TestCase):
     def test_version_is_the_same_everywhere(self):
         plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertEqual(notestradamus.__version__, "0.3.0")
-        self.assertEqual(plugin["version"], "0.3.0")
-        self.assertIn('version = "0.3.0"', pyproject)
+        self.assertEqual(notestradamus.__version__, "0.4.0")
+        self.assertEqual(plugin["version"], "0.4.0")
+        self.assertIn('version = "0.4.0"', pyproject)
 
     def test_readme_makes_no_staleness_claims(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -157,7 +157,17 @@ class SkillTests(unittest.TestCase):
         for name in ("CLAUDE.md", "AGENTS.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn("read docs/INDEX.md", text)
-            self.assertIn("use the Notestradamus skill to write and file it.", text)
+            self.assertIn("and no other skill says where to save it, use the Notestradamus skill to write and file it.", text)
+
+    def test_skill_and_readme_cover_other_plugins(self):
+        skill = (ROOT / "skills/notestradamus/SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(skill.count("and no other skill says where to save it, use the Notestradamus skill"), 2)
+        for text in (".notestradamus-ignore", "no valid details"):
+            self.assertIn(text, skill)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        section = readme.split("\n## Using it with other plugins\n", 1)[1].split("\n## ", 1)[0]
+        for text in (".notestradamus-ignore", "nd find", "no other skill says where to save it"):
+            self.assertIn(text, section)
 
 
     def test_marketplace_lists_the_plugin_from_the_repo_root(self):

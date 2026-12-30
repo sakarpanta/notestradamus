@@ -109,11 +109,11 @@ notestradamus check          # list docs that are malformed or point at code tha
 notestradamus check --json   # the same, as JSON for agents and scripts
 ```
 
-`nd` works as a short alias for `notestradamus`. `find` takes `--json`, `--limit N` (5 by default) and `--all` to include archived docs. `check` exits 1 when it finds anything, so it can run in CI or a pre-commit hook.
+`nd` works as a short alias for `notestradamus`. `find` searches every markdown file in the docs folder, and takes `--json`, `--limit N` (5 by default) and `--all` to include archived docs. `check` exits 1 when it finds anything, so it can run in CI or a pre-commit hook.
 
 `check` flags only what is certainly wrong:
 
-- details that are missing, broken, or lack a title, type, summary or status,
+- details that are missing, broken, or lack a title, type, summary or status, unless the ignore file lists the doc,
 - a path in the doc's `touches` that no longer exists, except in archived and outdated docs,
 - a doc under `archive/` whose status isn't `archived`.
 
@@ -123,13 +123,31 @@ notestradamus check --json   # the same, as JSON for agents and scripts
 
 To keep your own notes on a repo you share, with nothing committed to it, run `/notestradamus:init` and choose private notes, or run `nd init --private ~/notes/<repo-name>`. Any folder outside the repo works; `~/notes/<repo-name>` is just the default. Use a separate folder for each repo, since each has its own index. The path is saved in the clone's own git settings (`git config notestradamus.docs`), which are never committed, and `nd where` prints it when you forget. The skill adds its reading and writing lines to `CLAUDE.local.md`, kept out of git through the clone's personal ignore list (`.git/info/exclude` in a plain clone). To go back to shared docs, run `git config --unset notestradamus.docs`; the notes folder is left as it is.
 
+## Using it with other plugins
+
+Other plugins save their own docs in `docs/` too: Superpowers under `docs/superpowers/`, Matt Pocock's skills under `docs/adr/` and `docs/agents/`. Notestradamus leaves those files as they are and where they are.
+
+- `nd find` searches them like any other doc, by heading, file name and text. A result marked `no valid details` is one nobody has given a summary or status.
+- The first time Claude writes one, a hook tells it to list the folder in `docs/.notestradamus-ignore` instead of adding details, and Claude tells you it did. You can write the file yourself, one folder per line:
+
+  ```text
+  superpowers/
+  adr/
+  ```
+
+- An ignored folder is skipped by `nd check`, the index and the hook. It's still searched. To keep a folder out of search too, start its name with `_`.
+- A folder you don't ignore is treated as yours: `nd check` fails on any doc in it without details.
+- With private notes, only the notes folder is searched, so other plugins' docs in the repo aren't found.
+- "Write a plan" can start either plugin's skill; Claude picks. The line `/notestradamus:init` adds to `CLAUDE.md` says to use Notestradamus when "no other skill says where to save it". If your repo was set up before 0.4.0, add those words to that line in `CLAUDE.md` and `AGENTS.md`, or Claude may file another plugin's plan where that plugin won't look.
+- Upgrading from 0.3.0: if `nd index --check` fails, run `nd index` once. The index no longer lists docs whose details are incomplete.
+
 ## Hooks
 
 The plugin ships three Claude Code hooks, so finding and filing docs doesn't depend on Claude picking the skill:
 
-- At session start, Claude gets the docs index, so it can open the right doc in one step. An index over 4,000 characters is replaced by one line naming `INDEX.md`, so the cost stays small as docs pile up.
+- At session start, Claude gets the docs index, so it can open the right doc in one step. An index over 4,000 characters is replaced by one line naming `INDEX.md`, so the cost stays small as docs pile up. When the index lists nothing but the folder has other markdown files, Claude gets one line pointing to `nd find`.
 - When Claude hands a question to an Explore, Plan or general-purpose helper, the helper gets the same text, since those helpers start without CLAUDE.md.
-- After Claude writes or edits a doc, its details are checked and `INDEX.md` is rebuilt if it no longer matches. Problems go straight back to Claude to fix; you don't see an error.
+- After Claude writes or edits a doc, its details are checked and `INDEX.md` is rebuilt if it no longer matches. Problems go straight back to Claude to fix; you don't see an error. Files the ignore file lists are left alone.
 
 The hooks stay silent in any repo Notestradamus hasn't set up, which they tell by the header `nd index` writes at the top of `INDEX.md`. They need `python3`, and do nothing without it. They're tested on macOS and Linux; Windows is untested. They see only Claude's own file edits, so a doc changed in the shell or by hand waits for `nd check` in CI. To turn them off, turn the plugin off.
 
@@ -138,7 +156,7 @@ The hooks stay silent in any repo Notestradamus hasn't set up, which they tell b
 - All docs live under `docs/`, or a private notes folder, split by type: explainers, investigations, plans, decisions and status.
 - Every new doc ends with a details block: a comment that holds its title, type, one-line summary, status, aliases and the files it touches. GitHub and editor previews hide it, so the page starts with the doc itself.
 - If you read your docs in a tool that uses YAML front matter, such as Obsidian, run `notestradamus init --front-matter`. New docs then keep their details at the top. `notestradamus init --no-front-matter` switches back, and also moves a folder set up by version 0.2.0 or earlier to the hidden block. Templates you've edited are kept, and both forms are read, so the docs you already have stay valid.
-- `docs/INDEX.md` lists every doc in one line, aliases included, and is rebuilt from those details.
+- `docs/INDEX.md` lists every doc with valid details in one line, aliases included, and is rebuilt from those details.
 - `docs/GLOSSARY.md` maps shared terms to their synonyms, so a search for "membership" also finds "subscription".
 - Lines in `CLAUDE.md` and `AGENTS.md` tell agents to read the index before they search the code, and to use the skill when they write a doc.
 - Hooks load the index at session start and for helpers, and check each doc Claude writes.

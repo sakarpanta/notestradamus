@@ -46,11 +46,12 @@ class IndexTests(unittest.TestCase):
         self.assertFalse(is_current("# Welcome\n", render([])))
 
     def test_odd_values_never_stop_the_index(self):
-        for old, new in (("type: explainer", "type: [explainer]"), ("status: current", "status: [current]"),
-                         ("title: Retry flow", "title: [a]"), ("  - dunning", "  - [a, b]"), ("touches: []", "touches: [[a]]")):
+        for old, new, listed in (("type: explainer", "type: [explainer]", False), ("status: current", "status: [current]", False),
+                                 ("title: Retry flow", "title: [a]", True), ("  - dunning", "  - [a, b]", True),
+                                 ("touches: []", "touches: [[a]]", True)):
             with self.subTest(new):
                 write(self.repo, "docs/explainers/retry-flow.md", doc().replace(old, new))
-                self.assertIn("(explainers/retry-flow.md)", render(load(self.docs)))
+                self.assertEqual("(explainers/retry-flow.md)" in render(load(self.docs)), listed)
 
     def test_rebuild_lists_a_doc_added_while_it_was_running(self):
         write(self.repo, "docs/explainers/retry-flow.md", doc())
